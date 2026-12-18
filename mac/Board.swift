@@ -50,6 +50,7 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     override func mouseMoved(with event:NSEvent) {
         let p=convert(event.locationInWindow,from:nil)
+        if settingsOpen {hover=p;return}
         if settingsRect.contains(p) != settingsRect.contains(hover) {needsDisplay=true}
         if (p.x<side) != (hover.x<side) || (p.x<side ? navRectIndex(p) != navRectIndex(hover) : rowRectIndex(p) != rowRectIndex(hover)) {needsDisplay=true}
         hover=p
@@ -92,7 +93,7 @@ final class Board: NSView, NSTextFieldDelegate {
         for (i,f) in fields.enumerated() {
             switch mode {
             case "edit":f.frame=R(x:side+41,y:104+CGFloat(i)*65,width:max(50,w-side-82),height:23)
-            default:f.frame=R(x:side+69,y:87,width:max(50,w-side-151),height:23)
+            default:f.frame=R(x:side+69,y:87,width:max(50,w-side-(mode=="find" ? 151:177)),height:23)
             }
         }
     }
@@ -248,7 +249,10 @@ final class Board: NSView, NSTextFieldDelegate {
         }
         if y<133 {
             if mode=="find" || mode=="quick" || mode=="folder" {
-                if x>w-75 {if mode=="find" {end()} else {commit()}}
+                if abs(y-98)<=20 {
+                    if abs(x-(w-51))<=17 {end()}
+                    else if mode != "find" && abs(x-(w-86))<=17 {commit()}
+                }
             } else if addRect.contains(p) {start("quick")}
             else {window?.performDrag(with:event)}
             return

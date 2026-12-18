@@ -8,7 +8,7 @@ extension Board {
     func rowRect(_ i:Int) -> R {R(x:side+30,y:141+CGFloat(i)*56,width:w-side-60,height:56)}
     func nav(_ r:R,_ name:String,_ icon:String,_ tint:NSColor,_ n:Int,_ chosen:Bool,_ c:Ink) {
         let active=chosen && !settingsOpen
-        if active || r.contains(hover) {box(r,active ? c.tint : c.hover,9)}
+        if active || (!settingsOpen && r.contains(hover)) {box(r,active ? c.tint : c.hover,9)}
         glyph(icon,r.minX+19,r.midY,active ? c.accent : tint)
         label(name,r.minX+38,r.midY,13,active ? c.accent : c.quiet,.semibold,r.width-72)
         if n>0 {label(String(n),r.maxX-13,r.midY,11,active ? c.accent : c.quiet,.medium,33,right:true)}
@@ -20,10 +20,8 @@ extension Board {
         NSGradient(starting:c.light,ending:c.accent)?.draw(in:mark,angle:55)
         line([P(x:31,y:53),P(x:37,y:59),P(x:47,y:48)],c.onAccent,3)
         box(R(x:30,y:45,width:4,height:4),c.onAccent,2)
-        let first=NSAttributedString(string:"todo",attributes:[.font:NSFont.systemFont(ofSize:16,weight:.bold),.foregroundColor:c.text])
-        let brand=NSMutableAttributedString(attributedString:first)
-        brand.append(NSAttributedString(string:"anything",attributes:[.font:NSFont.systemFont(ofSize:16,weight:.bold),.foregroundColor:c.accent]))
-        brand.draw(at:P(x:64,y:43))
+        label("todo",64,53,16,c.text,.bold)
+        label("anything",64+measure("todo",16,.bold),53,16,c.accent,.bold)
         label("工作区",27,94,11,c.quiet,.semibold)
         for i in scopes.indices {nav(navRect(i),names[i],scopes[i],c.quiet,counts[i],scope==scopes[i],c)}
         label("我的清单",27,275,11,c.quiet,.semibold)
@@ -81,8 +79,8 @@ extension Board {
             box(bar,c.side,10)
             box(bar,c.accent,10,stroke:1)
             glyph(mode=="find" ? "search":"plus",x+18,98,c.accent)
-            if mode=="find" {glyph("close",w-52,98,c.quiet)}
-            else {label("↵",w-59,98,17,c.accent,.medium)}
+            if mode != "find" {glyph("check",w-86,98,c.accent)}
+            glyph("close",w-51,98,c.quiet)
         } else {
             pageTitle(heading,x,92,c)
             let weekday = ["日","一","二","三","四","五","六"][Calendar.current.component(.weekday,from:Date())-1]

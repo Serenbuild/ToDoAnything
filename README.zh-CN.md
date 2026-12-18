@@ -1,6 +1,26 @@
-# ToDoAnything 使用说明
+<h1 align="center">ToDoAnything</h1>
 
-Apple Silicon Mac · macOS 13 及以上 · 0.1.0 预览版
+<p align="center">
+  <img alt="v0.1.0 preview" src="https://img.shields.io/badge/version-0.1.0_preview-08795e?style=flat">
+  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
+  <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
+  <img alt="Rust · SQLite" src="https://img.shields.io/badge/Rust-SQLite-327b94?style=flat&amp;logo=rust&amp;logoColor=white">
+</p>
+
+<p align="center">
+  为 Apple Silicon Mac 打造的原生待办应用。任务默认保存在本机，也可通过个人 iCloud Drive 在多台 Mac 间同步。
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml">macOS 构建</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/task-board.png" width="744" alt="ToDoAnything 全部待办视图，展示清单、星标和截止日期">
+  <br>
+  <sub>macOS 实际运行截图 · 示例任务</sub>
+</p>
 
 ### 从第一条待办开始
 

@@ -1,8 +1,26 @@
-# ToDoAnything
+<h1 align="center">ToDoAnything</h1>
 
-A native, local-first task board for Apple Silicon Macs. Swift and AppKit draw the interface. Rust stores your tasks in SQLite and merges offline changes. The interface is currently in Simplified Chinese.
+<p align="center">
+  <img alt="v0.1.0 preview" src="https://img.shields.io/badge/version-0.1.0_preview-08795e?style=flat">
+  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
+  <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
+  <img alt="Rust · SQLite" src="https://img.shields.io/badge/Rust-SQLite-327b94?style=flat&amp;logo=rust&amp;logoColor=white">
+</p>
 
-**0.1.0 preview** · macOS 13 or newer · [中文使用说明](README.zh-CN.md) · [Mac builds](../../actions/workflows/mac.yml)
+<p align="center">
+  A native task app for Apple Silicon Macs. Keep tasks on your Mac or sync them across Macs with iCloud Drive.
+</p>
+
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml">Mac builds</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/task-board.png" width="744" alt="ToDoAnything showing lists, starred tasks and due dates in the All Tasks view">
+  <br>
+  <sub>Running on macOS with sample tasks · The interface is currently in Simplified Chinese.</sub>
+</p>
 
 ### Everyday use
 

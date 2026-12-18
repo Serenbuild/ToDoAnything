@@ -14,6 +14,10 @@ final class Board: NSView, NSTextFieldDelegate {
     var track: NSTrackingArea?
     var fields = [NSTextField]()
     var mode = "", message = ""
+    var quickDraft = ""
+    var inboxCount=0, colorRow=0
+    var colorList:String?
+    var listColors:[String:Int] = measuring ? [:] : (UserDefaults.standard.dictionary(forKey:"listColors") as? [String:Int] ?? [:])
     var draft = Dict(), undoTask: Dict?
     var skin:Skin = .rose
     var ink=Skin.rose.palette
@@ -22,8 +26,8 @@ final class Board: NSView, NSTextFieldDelegate {
     var focusIndex:Int?
     var w:CGFloat { bounds.width }
     var h:CGFloat { bounds.height }
-    var rows:Int { min(24,max(1,Int((h-167)/56))) }
-    var folderRows:Int { min(23,max(1,Int((h-380)/33))) }
+    var rows:Int { min(24,max(1,Int((h-taskTop-25)/56))) }
+    var folderRows:Int { min(23,max(1,Int((h-380)/33)-1)) }
     var heading:String { scope == "list" ? list : names[scopes.firstIndex(of:scope) ?? 0] }
 
     func load(reset:Bool = false) {
@@ -31,6 +35,7 @@ final class Board: NSView, NSTextFieldDelegate {
         let r = call(["cmd":"view","scope":scope,"list":list,"day":day(),"search":search,"offset":offset,"listOffset":listOffset,"limit":rows])
         if !r.str("error").isEmpty { message = r.str("error"); needsDisplay = true; return }
         count = r.num("count")
+        inboxCount = r.num("inbox")
         tasks = r["tasks"] as? [Dict] ?? []
         counts = r["counts"] as? [Int] ?? [0,0,0,0]
         lists = r["lists"] as? [Dict] ?? []
@@ -51,13 +56,14 @@ final class Board: NSView, NSTextFieldDelegate {
     override func mouseMoved(with event:NSEvent) {
         let p=convert(event.locationInWindow,from:nil)
         if settingsOpen {hover=p;return}
+        if colorList != nil && (paletteRect.contains(p) || paletteRect.contains(hover)) {needsDisplay=true}
         if settingsRect.contains(p) != settingsRect.contains(hover) {needsDisplay=true}
         if (p.x<side) != (hover.x<side) || (p.x<side ? navRectIndex(p) != navRectIndex(hover) : rowRectIndex(p) != rowRectIndex(hover)) {needsDisplay=true}
         hover=p
     }
     func navRectIndex(_ p:P)->Int {
         if let i=(0..<4).first(where:{navRect($0).contains(p)}) {return i}
-        return (0..<folderRows).first(where:{folderRect($0).contains(p)}).map{$0+4} ?? -1
+        return sidebarLists.indices.first(where:{folderRect($0).contains(p)}).map{$0+4} ?? -1
     }
     func rowRectIndex(_ p:P)->Int {(0..<rows).first(where:{rowRect($0).contains(p)}) ?? -1}
     override func mouseExited(with event:NSEvent) { hover=P(x:-1,y:-1);needsDisplay=true }
@@ -80,7 +86,7 @@ final class Board: NSView, NSTextFieldDelegate {
             box(R(x:x,y:y+13,width:w-x-31,height:35),c.side,8)
             box(R(x:x,y:y+13,width:w-x-31,height:35),c.rule,8,stroke:1)
         }
-        if !lists.isEmpty { label("选取清单  ⌄",w-42,148,12,c.accent,.medium,120,right:true) }
+        label("选取清单  ⌄",w-42,148,12,c.accent,.medium,120,right:true)
         for (i,s) in ["今天","明天","清除"].enumerated() {label(s,x+97+CGFloat(i)*54,213,12,c.accent,.medium)}
         label(message,x,h-83,12,c.coral,.regular,w-x-25)
         if !draft.str("id").isEmpty {label("删除任务",x,h-44,13,c.coral)}
@@ -93,12 +99,19 @@ final class Board: NSView, NSTextFieldDelegate {
         for (i,f) in fields.enumerated() {
             switch mode {
             case "edit":f.frame=R(x:side+41,y:104+CGFloat(i)*65,width:max(50,w-side-82),height:23)
-            default:f.frame=R(x:side+69,y:87,width:max(50,w-side-(mode=="find" ? 151:177)),height:23)
+            case "quick":f.frame=R(x:side+68,y:entryRect.midY-11,width:w-side-241,height:23)
+            default:f.frame=R(x:side+68,y:entryRect.midY-11,width:w-side-(mode=="find" ? 145:176),height:23)
             }
         }
     }
     func end() {
+        clearFields()
+        start("quick")
+    }
+    private func clearFields() {
+        colorList=nil
         window?.makeFirstResponder(self)
+        if mode=="quick",let f=fields.first {quickDraft=f.stringValue}
         for f in fields {f.nextKeyView=nil;f.delegate=nil;f.removeFromSuperview()}
         fields.removeAll();mode="";message=""
         if !search.isEmpty {search="";load(reset:true)}
@@ -106,11 +119,15 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     func start(_ kind:String,_ task:Dict = [:]) {
         if mode=="edit" {return}
-        end()
+        if kind=="quick" && mode=="quick" {
+            window?.makeFirstResponder(fields.first)
+            return
+        }
+        if !mode.isEmpty {clearFields()}
         mode=kind
         draft=task
         let hints = kind=="edit" ? ["要做什么？","输入清单名称","YYYY-MM-DD","添加备注"] :
-            [kind=="find" ? "搜索当前视图" : kind=="folder" ? "新清单名称" : "输入任务，回车保存"]
+            [kind=="find" ? "搜索当前视图" : kind=="folder" ? "新清单名称" : "添加任务，按回车创建"]
         for (i,hint) in hints.enumerated() {
             let field=NSTextField(frame:.zero)
             field.placeholderString=hint
@@ -121,7 +138,11 @@ final class Board: NSView, NSTextFieldDelegate {
             field.usesSingleLineMode=true
             field.lineBreakMode = .byTruncatingTail
             field.delegate=self
-            if kind=="edit" {field.stringValue=task.str(["title","list","due","note"][i])}
+            if kind=="quick" {field.stringValue=quickDraft}
+            if kind=="edit" {
+                let value=task.str(["title","list","due","note"][i])
+                field.stringValue=i==1 ? listName(value) : value
+            }
             fields.append(field);addSubview(field)
         }
         if fields.count>1 { for (i,f) in fields.enumerated(){f.nextKeyView=fields[(i+1)%fields.count]} }
@@ -132,7 +153,17 @@ final class Board: NSView, NSTextFieldDelegate {
         if mode=="find" { search=fields[0].stringValue; load(reset:true) }
     }
     func control(_ control:NSControl,textView:NSTextView,doCommandBy selector:Selector)->Bool {
-        if selector == #selector(NSResponder.cancelOperation(_:)) {end();return true}
+        if selector == #selector(NSResponder.cancelOperation(_:)) {
+            if mode=="quick" {window?.makeFirstResponder(self);message="";needsDisplay=true}
+            else {end()}
+            return true
+        }
+        if mode=="quick" && selector == #selector(NSResponder.moveDown(_:)) && textView.string.isEmpty {
+            window?.makeFirstResponder(self)
+            selected=tasks.isEmpty ? -1:0
+            needsDisplay=true
+            return true
+        }
         if selector == #selector(NSResponder.insertNewline(_:)) {
             if mode=="find" {
                 if let first=tasks.first {openTask(first)}
@@ -142,9 +173,9 @@ final class Board: NSView, NSTextFieldDelegate {
         return false
     }
     func newTask()->Dict {
-        ["list": scope=="list" ? list:"","due":scope=="today" ? day():"","star":scope=="star"]
+        ["list":targetName,"due":scope=="today" ? day():"","star":scope=="star"]
     }
-    @discardableResult func persist(_ t:Dict,old:Dict?=nil)->Bool {
+    @discardableResult func persist(_ t:Dict,old:Dict?=nil,quick:Bool=false)->Bool {
         let result=call(["cmd":"save","task":t])
         if !result.str("error").isEmpty {message=result.str("error");needsDisplay=true;return false}
         let saved=result["task"] as! Dict
@@ -154,13 +185,20 @@ final class Board: NSView, NSTextFieldDelegate {
         undoTask=back
         message=""
         mirror.schedule()
-        load()
+        if quick && scope=="done" {scope="all"}
+        load(reset:quick)
+        if quick && !tasks.prefix(rows).contains(where:{$0.str("id")==saved.str("id")}) {
+            message="已添加到「" + targetName + "」"
+        }
         return true
     }
     func commit() {
         guard !fields.isEmpty else {return}
         let title=fields[0].stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
-        if title.isEmpty {message="请先输入名称";needsDisplay=true;return}
+        if title.isEmpty {
+            if mode != "quick" {message="请先输入名称";needsDisplay=true}
+            return
+        }
         if mode=="folder" {
             var t=newTask();t["list"]=title
             start("edit",t);return
@@ -172,10 +210,11 @@ final class Board: NSView, NSTextFieldDelegate {
         }
         let old=t.str("id").isEmpty ? nil : original
         if mode=="quick" {
-            if persist(t) {
+            if persist(t,quick:true) {
+                quickDraft=""
                 fields[0].stringValue=""
-                if scope=="done" {scope="all"}
-                load(reset:true)
+                if let editor=fields[0].currentEditor() {editor.string=""}
+                else {window?.makeFirstResponder(fields[0])}
             }
             return
         }
@@ -198,26 +237,38 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     func choose(_ code:String,_ folder:String="") {
         guard mode != "edit" else {return}
-        end();scope=code;list=folder;load(reset:true)
+        if mode != "quick" {end()}
+        scope=code;list=folder;message=""
+        window?.makeFirstResponder(fields.first)
+        load(reset:true)
     }
-    @objc func fillList(_ item:NSMenuItem) {if mode=="edit" {fields[1].stringValue=item.title}}
+    @objc func fillList(_ item:NSMenuItem) {
+        if mode=="edit" {fields[1].stringValue=item.title}
+        else if mode=="quick" {choose("list",item.title)}
+    }
+    func listMenu(_ p:P) {
+        let menu=NSMenu()
+        for f in [["name":inboxName] as Dict] + lists {
+            let item=menu.addItem(withTitle:f.str("name"),action:#selector(fillList(_:)),keyEquivalent:"")
+            item.target=self
+        }
+        menu.popUp(positioning:nil,at:p,in:self)
+    }
+    override func rightMouseDown(with event:NSEvent) {
+        let p=convert(event.locationInWindow,from:nil)
+        if let i=sidebarLists.indices.first(where:{folderRect($0).contains(p)}) {openColors(i)}
+        else {dismissColors()}
+    }
     override func mouseDown(with event:NSEvent) {
         let p=convert(event.locationInWindow,from:nil)
         let x=p.x,y=p.y
+        if colorList != nil {pickColor(p);return}
         if y<26 {window?.performDrag(with:event);return}
         if settingsOpen {settingsClick(p);return}
         if settingsRect.contains(p) {showSettings();return}
         if mode=="edit" {
             if y<64 && x>w-70 {end()}
-            if y>133 && y<161 && x>w-140 && !lists.isEmpty {
-                let menu=NSMenu()
-                for f in lists {
-                    let item=menu.addItem(withTitle:f.str("name"),action:#selector(fillList(_:)),keyEquivalent:"")
-                    item.target=self
-                }
-                menu.popUp(positioning:nil,at:p,in:self)
-                return
-            }
+            if y>133 && y<161 && x>w-140 {listMenu(p);return}
             if y>196 && y<227 && x>side+119 && x<side+283 {
                 let i=Int((x-side-119)/54);fields[2].stringValue=i>=2 ? "" : day(i)
             }
@@ -234,8 +285,9 @@ final class Board: NSView, NSTextFieldDelegate {
             if y>h-87 && y<h-63 && (listOffset>0 || lists.count>folderRows) {
                 if x<side/2 {listOffset=max(0,listOffset-folderRows)} else if lists.count>folderRows {listOffset+=folderRows};load();return
             }
-            if (y>258 && y<293) || (lists.isEmpty && y>293 && y<327){start("folder");return}
-            for (i,f) in lists.prefix(folderRows).enumerated() where folderRect(i).contains(p) {
+            if y>258 && y<293{start("folder");return}
+            for (i,f) in sidebarLists.enumerated() where folderRect(i).contains(p) {
+                if abs(x-32)<13 || event.modifierFlags.contains(.control) {openColors(i);return}
                 choose("list",f.str("name"));return
             }
             return
@@ -247,14 +299,15 @@ final class Board: NSView, NSTextFieldDelegate {
             else {window?.performDrag(with:event)}
             return
         }
-        if y<133 {
-            if mode=="find" || mode=="quick" || mode=="folder" {
-                if abs(y-98)<=20 {
-                    if abs(x-(w-51))<=17 {end()}
-                    else if mode != "find" && abs(x-(w-86))<=17 {commit()}
-                }
-            } else if addRect.contains(p) {start("quick")}
-            else {window?.performDrag(with:event)}
+        if y<taskTop {
+            if entryRect.contains(p) {
+                if mode=="quick" {
+                    if x>w-73 {commit()}
+                    else if targetRect.contains(p) {listMenu(p)}
+                    else {window?.makeFirstResponder(fields.first)}
+                } else if abs(x-(w-51))<=17 {end()}
+                else if mode=="folder" && abs(x-(w-86))<=17 {commit()}
+            } else {window?.performDrag(with:event)}
             return
         }
         for (i,t) in tasks.prefix(rows).enumerated() {
@@ -269,6 +322,7 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     override func scrollWheel(with event:NSEvent) {
         if mode=="edit" || settingsOpen {return}
+        dismissColors()
         wheel -= event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1:40)
         let n=Int(wheel/32)
         if n==0 {return}
@@ -279,6 +333,7 @@ final class Board: NSView, NSTextFieldDelegate {
         load()
     }
     override func keyDown(with event:NSEvent) {
+        if colorList != nil {dismissColors();return}
         if settingsOpen {
             if [53,36].contains(event.keyCode) {leaveSettings()}
             return
@@ -291,18 +346,19 @@ final class Board: NSView, NSTextFieldDelegate {
             else {selected=max(0,min(target,min(rows,count)-1));needsDisplay=true}
         case 36: if tasks.indices.contains(selected) {openTask(tasks[selected])} else {start("quick")}
         case 49: if tasks.indices.contains(selected) {toggle("done",tasks[selected])}
-        case 53: end();selected = -1
+        case 53: selected = -1;start("quick");needsDisplay=true
         default: super.keyDown(with:event)
         }
     }
     override func performKeyEquivalent(with event:NSEvent)->Bool {
         guard event.modifierFlags.contains(.command) else {return super.performKeyEquivalent(with:event)}
+        dismissColors()
         if event.charactersIgnoringModifiers=="," {showSettings();return true}
         if settingsOpen {return super.performKeyEquivalent(with:event)}
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "n":start(event.modifierFlags.contains(.shift) ? "folder":"quick")
         case "f":start("find")
-        case "z" where mode=="":
+        case "z" where mode=="quick" && fields.first?.stringValue.isEmpty == true:
             if let item=undoTask, persist(item) {undoTask=nil;message=""}
         case "1","2","3","4":choose(scopes[Int(event.charactersIgnoringModifiers!)!-1])
         default:return super.performKeyEquivalent(with:event)

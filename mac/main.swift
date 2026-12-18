@@ -46,7 +46,7 @@ final class App: NSObject, NSApplicationDelegate {
         window.animationBehavior = .none
         reclaim_pages()
         window.makeKeyAndOrderFront(nil)
-        window.makeFirstResponder(board)
+        board.start("quick")
         probe("visible")
         NSApp.activate(ignoringOtherApps:true)
         NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
@@ -74,13 +74,24 @@ final class App: NSObject, NSApplicationDelegate {
         let b=board!
         metric("launch")
         autoreleasepool {
-            b.start("quick")
-            b.fields[0].stringValue="整理本周会议纪要"
-            b.commit()
-            precondition(b.fields[0].stringValue.isEmpty)
-            b.end()
-            precondition(b.count==1)
-            b.openTask(b.tasks[0])
+            precondition(b.mode=="quick" && b.sidebarLists[0].str("name")==inboxName)
+            let input=b.fields[0]
+            func enter(_ text:String) {
+                let editor=input.currentEditor() as! NSTextView
+                editor.insertText(text,replacementRange:NSRange(location:0,length:editor.string.utf16.count))
+                editor.doCommand(by:#selector(NSResponder.insertNewline(_:)))
+                precondition(input.currentEditor() != nil && input.stringValue.isEmpty)
+            }
+            enter("整理本周会议纪要")
+            precondition(b.count==1 && b.inboxCount==1)
+            enter("整理旅行照片")
+            precondition(b.count==2 && b.inboxCount==2 && b.tasks[0].str("list")==inboxName)
+            b.choose("list",inboxName)
+            precondition(b.count==2)
+            b.choose("today");precondition(b.newTask().str("due")==day())
+            b.choose("star");precondition(b.newTask().flag("star"))
+            b.choose("all")
+            b.openTask(b.tasks[1])
             b.fields[1].stringValue="工作"
             b.fields[2].stringValue=day()
             b.fields[3].stringValue="确认下周待办"
@@ -95,10 +106,22 @@ final class App: NSObject, NSApplicationDelegate {
             precondition(b.feedback.plays==1)
             metric("editing")
         }
-        let demo=[("给阳台的薄荷浇水","生活"),("预约周六的羽毛球场","运动"),("读完《看不见的城市》","阅读"),("校对产品发布说明","工作"),("整理旅行照片","生活")]
+        let demo=[("给阳台的薄荷浇水","生活"),("预约周六的羽毛球场","运动"),("读完《看不见的城市》","阅读"),("校对产品发布说明","工作")]
         for (i,t) in demo.enumerated() {
             autoreleasepool {precondition(b.persist(["title":t.0,"list":t.1,"star":i==1,"due":i<2 ? day(i) : ""]))}
         }
+        b.choose("list","工作")
+        precondition(b.newTask().str("list")=="工作" && b.count==2)
+        b.choose("all")
+        b.setTag(.orange,for:"工作");b.setTag(.green,for:"生活")
+        b.setTag(.red,for:"运动");b.setTag(.purple,for:"阅读")
+        b.openColors(0)
+        let target=b.swatch(.purple)
+        b.pickColor(P(x:target.midX,y:target.midY))
+        precondition(b.tag(inboxName) == .purple && b.tag("工作") == .orange)
+        b.openColors(0)
+        b.pickColor(P(x:b.paletteRect.maxX-22,y:b.paletteRect.minY+17))
+        precondition(b.tag(inboxName) == .blue && b.listColors[inboxName]==nil)
         b.displayIfNeeded()
         metric("list")
         func capture(_ name:String) {
@@ -115,16 +138,19 @@ final class App: NSObject, NSApplicationDelegate {
                 b.useSkin(theme)
                 capture(theme == .rose ? "Preview":theme.rawValue)
             }
-            b.useSkin(.rose);b.showSettings();capture("Settings")
+            b.useSkin(.pine);b.openColors(1);capture("Colors");b.dismissColors()
+            b.showSettings();capture("Settings")
             b.leaveSettings();b.openTask(b.tasks[0]);capture("Editor");b.end()
         } else {
             b.start("quick")
             b.fields[0].stringValue="草稿"
+            b.start("find");b.end()
+            precondition(b.fields[0].stringValue=="草稿")
             b.showSettings()
             for (i,skin) in Skin.allCases.enumerated() {
                 let r=b.themeRect(i)
                 b.settingsClick(P(x:r.midX,y:r.midY))
-                precondition(b.skin==skin)
+                precondition(b.skin==skin && b.tag("工作") == .orange)
                 b.displayIfNeeded()
             }
             for (i,tone) in Chime.allCases.enumerated() {

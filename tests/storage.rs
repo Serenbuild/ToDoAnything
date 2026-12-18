@@ -107,3 +107,29 @@ fn date_search_and_page_bounds() {
     )
     .is_err());
 }
+
+#[test]
+fn inbox_groups_legacy_tasks_without_changing_sync_history() {
+    let d = Temp::new("inbox");
+    let inbox = |db: &str| {
+        d.call(db, json!({"cmd":"view","scope":"list","list":"收件箱"}))
+    };
+    assert_eq!(inbox("a")["inbox"], 0);
+    let legacy = d.save("a", json!({"title":"old"}));
+    d.save("a", json!({"title":"new","list":"收件箱"}));
+    d.save("a", json!({"title":"closed","done":true}));
+    d.save("a", json!({"title":"removed","deleted":true}));
+    d.save("a", json!({"title":"other","list":"旅行"}));
+    d.sync("a");
+    d.sync("b");
+    for db in ["a", "b"] {
+        let page = inbox(db);
+        assert_eq!(page["inbox"], 2);
+        assert_eq!(page["count"], 2);
+        assert_eq!(page["tasks"][1], legacy);
+        assert_eq!(page["lists"], json!([{"name":"旅行","count":1}]));
+        let search = d.call(db, json!({"cmd":"view","search":"收件箱","listOffset":20}));
+        assert_eq!(search["count"], 2);
+        assert_eq!(search["inbox"], 2);
+    }
+}

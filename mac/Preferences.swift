@@ -50,7 +50,7 @@ extension Board {
         let width=(w-side-60-gap*CGFloat(n-1))/CGFloat(n)
         return R(x:side+30+CGFloat(i)*(width+gap),y:y,width:width,height:height)
     }
-    func themeRect(_ i:Int)->R {tile(i,of:3,y:174,height:112)}
+    func themeRect(_ i:Int)->R {tile(i,of:Skin.allCases.count,y:174,height:112)}
     func toneRect(_ i:Int)->R {tile(i,of:4,y:350,height:89)}
     func previewRect(_ i:Int)->R {
         let r=toneRect(i)
@@ -65,6 +65,7 @@ extension Board {
         needsDisplay=true
     }
     @objc func showSettings() {
+        dismissColors()
         if settingsOpen {return}
         focusIndex=fields.firstIndex(where:{$0.currentEditor() != nil})
         window?.makeFirstResponder(self)
@@ -90,9 +91,9 @@ extension Board {
             needsDisplay=true
             return
         }
-        if p.x<side && mode != "edit" && fields.allSatisfy({$0.stringValue.isEmpty}) {
+        if p.x<side && mode != "edit" && (mode=="quick" || fields.allSatisfy({$0.stringValue.isEmpty})) {
             for i in scopes.indices where navRect(i).contains(p) {leaveSettings();choose(scopes[i]);return}
-            for (i,f) in lists.prefix(folderRows).enumerated() where folderRect(i).contains(p) {
+            for (i,f) in sidebarLists.enumerated() where folderRect(i).contains(p) {
                 leaveSettings();choose("list",f.str("name"));return
             }
         }
@@ -118,7 +119,7 @@ extension Board {
                 let y=b+CGFloat(j)*11+24
                 box(R(x:a+8,y:y,width:split-a-16,height:4),k.soft,2)
             }
-            box(R(x:split+4,y:b+9,width:inner.width*0.29,height:5),k.text,2)
+            box(R(x:split+4,y:b+9,width:min(inner.width*0.29,inner.maxX-split-35),height:5),k.text,2)
             box(R(x:inner.maxX-27,y:b+8,width:20,height:7),k.accent,3)
             for j in 0..<2 {
                 let y=b+CGFloat(j)*16+21

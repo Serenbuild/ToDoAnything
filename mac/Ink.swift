@@ -8,12 +8,13 @@ func rgb(_ c: Int) -> NSColor {
             blue: CGFloat(c & 255) / 255, alpha: 1)
 }
 enum Skin: String, CaseIterable {
-    case rose, parasol, monochrome
+    case rose, parasol, monochrome, pine
     var title:String {
         switch self {
         case .rose: return "玫瑰轻语"
         case .parasol: return "晴光漫野"
         case .monochrome: return "月下墨影"
+        case .pine: return "松林清泉"
         }
     }
     var palette:Ink {
@@ -28,6 +29,11 @@ enum Skin: String, CaseIterable {
                 rule:rgb(0xd6dee4),accent:rgb(0x35728e),tint:rgb(0xe5f3fa),sun:rgb(0x9d7618),
                 coral:rgb(0xb7534b),hover:rgb(0xf2f9fd),light:rgb(0x7db9d2),success:rgb(0x4f5e39),
                 onAccent:.white,soft:rgb(0xcde7f5))
+        case .pine:
+            return Ink(bg:rgb(0xffffff),side:rgb(0xf9fbfa),text:rgb(0x20332d),quiet:rgb(0x63756e),
+                rule:rgb(0xe1ebe6),accent:rgb(0x16745c),tint:rgb(0xe5f5ee),sun:rgb(0xbd8d37),
+                coral:rgb(0xba534c),hover:rgb(0xf1f8f5),light:rgb(0x79bca9),success:rgb(0x249f86),
+                onAccent:.white,soft:rgb(0xc5e8dc))
         case .monochrome:
             return Ink(bg:rgb(0x09090b),side:rgb(0x18181b),text:rgb(0xfafafa),quiet:rgb(0xb0b0ba),
                 rule:rgb(0x3f3f46),accent:rgb(0xfafafa),tint:rgb(0x27272a),sun:rgb(0xfbbf24),
@@ -102,6 +108,10 @@ func glyph(_ kind:String, _ x:CGFloat, _ y:CGFloat, _ color:NSColor, solid:Bool 
             line([p(dx+2,dy),p(7,dy)],color,1.4)
             box(R(x:x+dx-1.8,y:y+dy-1.8,width:3.6,height:3.6),color,1.8,stroke:1.3)
         }
+    case "return":
+        line([p(6,-5),p(6,1),p(-6,1)],color,1.7)
+        line([p(-2,-3),p(-6,1),p(-2,5)],color,1.7)
+    case "list": ring(4.7,true)
     case "play":
         let path=NSBezierPath()
         path.move(to:p(-3,-5));path.line(to:p(5,0));path.line(to:p(-3,5));path.close()

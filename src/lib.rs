@@ -117,11 +117,12 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
         "today" => "done=0 AND due<>'' AND due<=?1",
         "star" => "done=0 AND star=1",
         "done" => "done=1",
+        "list" if folder.is_empty() || folder == "收件箱" => "done=0 AND folder IN ('','收件箱')",
         "list" => "done=0 AND folder=?2",
         "all" => "done=0",
         _ => return Err("未知视图".into()),
     };
-    let filter=format!("deleted=0 AND {scope} AND (?3='' OR instr(lower(title||char(10)||note||char(10)||folder),lower(?3))>0)");
+    let filter=format!("deleted=0 AND {scope} AND (?3='' OR instr(lower(title||char(10)||note||char(10)||coalesce(nullif(folder,''),'收件箱')),lower(?3))>0)");
     let count: i64 = db.query_row(
         &format!("SELECT count(*) FROM task WHERE {filter}"),
         params![day, folder, needle],
@@ -148,14 +149,21 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
         [day],
         |r| Ok([r.get::<_, i64>(0)?, r.get(1)?, r.get(2)?, r.get(3)?]),
     )?;
+    // Keep legacy unnamed tasks and a pre-existing named inbox together without
+    // rewriting versions, backups or sync records. The inbox never paginates.
+    let inbox: i64 = db.query_row(
+        "SELECT count(*) FROM task WHERE deleted=0 AND done=0 AND folder IN ('','收件箱')",
+        [],
+        |r| r.get(0),
+    )?;
     let mut stmt=db.prepare("SELECT folder,count(*) FILTER (WHERE done=0) FROM task
-        WHERE deleted=0 AND folder<>'' GROUP BY folder ORDER BY folder COLLATE NOCASE,folder LIMIT 24 OFFSET ?")?;
+        WHERE deleted=0 AND folder NOT IN ('','收件箱') GROUP BY folder ORDER BY folder COLLATE NOCASE,folder LIMIT 24 OFFSET ?")?;
     let lists = stmt
         .query_map([q["listOffset"].as_i64().unwrap_or(0).max(0)], |r| {
             Ok(json!({"name":r.get::<_,String>(0)?,"count":r.get::<_,i64>(1)?}))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(json!({"count":count,"offset":offset,"tasks":tasks,"counts":counts,"lists":lists}))
+    Ok(json!({"count":count,"offset":offset,"tasks":tasks,"counts":counts,"lists":lists,"inbox":inbox}))
 }
 pub fn request(path: &Path, q: Value) -> Result<Value> {
     let mut db = Connection::open(path)?;

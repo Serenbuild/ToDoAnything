@@ -1,0 +1,13 @@
+{
+  "name": "ToDoAnything",
+  "mode": "report-only",
+  "owner_review": ["支持范围", "关键指标", "风险例外", "每次正式发布"],
+  "scope_state": "待审，候选矩阵不构成支持承诺",
+  "environments": ["macOS-13-arm64","macOS-15-arm64","macOS-26-arm64"],
+  "contract": "快建回车后进入收件箱，重开仍在。Swift 主界面通过 JSON 调 Rust，由 Rust 事务写 SQLite。归档先写临时文件再替换；单文件导入错误须回滚。同步按版本与写入方排序，需单独验证冲突可恢复性。iCloud 文件夹须由用户选择。保留上一版导出用于回退。",
+  "metric": "沿用现有脚本 10,000,000 字节作为观察参考，暂未签核。完整 --measure，非截图模式，13 个阶段，取主进程生命周期物理峰值。非预期丢失、跨账户串读和损坏导入部分写入均建议为 0，待审核。",
+  "reference_bytes": 10000000,
+  "approved_bytes": null,
+  "risk_exceptions": [],
+  "release": "每次须负责人亲审，工具无发布权限"
+}

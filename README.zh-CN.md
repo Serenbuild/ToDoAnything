@@ -1,7 +1,7 @@
 <h1 align="center">ToDoAnything</h1>
 
 <p align="center">
-  <img alt="v0.1.0 preview" src="https://img.shields.io/badge/version-0.1.0_preview-08795e?style=flat">
+  <img alt="v0.2.0 preview" src="https://img.shields.io/badge/version-0.2.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -17,10 +17,25 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/task-board.png" width="744" alt="ToDoAnything 全部待办视图，展示清单、星标和截止日期">
+  <img src="docs/images/task-board.png" width="812" alt="ToDoAnything 全部待办视图，展示清单、星标和截止日期">
   <br>
   <sub>macOS 实际运行截图 · 示例任务</sub>
 </p>
+
+### 外观与提示音
+
+点左下角的「设置」或按 **⌘,**，选择玫瑰轻语、晴光漫野或月下墨影。默认皮肤是「玫瑰轻语」，默认提示音是「露珠」。两项设置都即时生效，保存在这台 Mac 上。
+
+点播放键试听「露珠」「木语」「星轨」，点卡片选用，也可以选择「静音」。只有在本机勾选任务并保存成功时才会播放。取消完成、撤销和同步都不会发声。
+
+[查看晴光漫野](docs/images/parasol.png) · [查看月下墨影](docs/images/monochrome.png)
+
+<details>
+<summary>查看设置界面</summary>
+
+<img src="docs/images/settings.png" width="812" alt="设置页，上方是三套皮肤预览，下方是三个可试听的完成提示音和静音选项">
+
+</details>
 
 ### 从第一条待办开始
 
@@ -33,7 +48,7 @@
 
 ### 本机、备份和同步
 
-默认数据库在 `~/Library/Application Support/ToDoAnything/Tasks.sqlite`。关闭窗口退出应用。点击左下角「仅此 Mac」或右上角的更多菜单，选择「导出本地备份」。合并备份时保留其他任务，恢复已删除项，并按版本合并同一条任务。备份含明文任务和备注，请放在私人目录中。
+默认数据库在 `~/Library/Application Support/ToDoAnything/Tasks.sqlite`。关闭窗口退出应用。点击右上角的同步状态或更多菜单，选择「导出本地备份」。合并备份时保留其他任务，恢复已删除项，并按版本合并同一条任务。备份含明文任务和备注，请放在私人目录中。
 
 在两台 Mac 上分别选择「启用 iCloud Drive / 文件夹同步」，指定自己 iCloud Drive 里的同一个文件夹。应用会在其中建立 `ToDoAnything Sync`。首次开启会将本机全部任务和该文件夹中的记录合并。每个本地数据库有自己的快照，日常编辑、重新激活应用和同步目录变化都会触发合并。选「立即同步」可手动检查。云端传输由系统完成，应用无法保证远端收到的具体时间。
 
@@ -43,4 +58,4 @@
 
 - 这是临时签名的 Mac 预览包，未做 Apple 公证。支持本应用的备份格式，尚不包含微软账号连接或 Microsoft To Do 导入。
 - 已用两个独立数据库模拟离线合并。真实 iCloud 网络延迟、冲突副本和两台 Mac 的联调还需验证。
-- 10 MB 是待验收的进程峰值目标，当前预览版超出。运行 `STRICT_MEMORY=1 bash scripts/check.sh` 可在超出 10,000,000 字节时返回失败。报告使用 macOS 的进程生命周期物理内存峰值，覆盖启动、编辑、256 条模拟任务的滚动搜索和文件夹合并，不包含真实 iCloud 传输和系统文件选择面板。
+- 10 MB 是待验收的进程峰值目标，当前预览版超出。运行 `STRICT_MEMORY=1 bash scripts/check.sh` 可在超出 10,000,000 字节时返回失败。报告使用 macOS 的进程生命周期物理内存峰值，覆盖启动、编辑、切换皮肤、试听提示音、256 条模拟任务的滚动搜索和文件夹合并，不包含真实 iCloud 传输和系统文件选择面板。

@@ -1,7 +1,7 @@
 <h1 align="center">ToDoAnything</h1>
 
 <p align="center">
-  <img alt="v0.1.0 preview" src="https://img.shields.io/badge/version-0.1.0_preview-08795e?style=flat">
+  <img alt="v0.2.0 preview" src="https://img.shields.io/badge/version-0.2.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -17,10 +17,25 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/task-board.png" width="744" alt="ToDoAnything showing lists, starred tasks and due dates in the All Tasks view">
+  <img src="docs/images/task-board.png" width="812" alt="ToDoAnything showing lists, starred tasks and due dates in the All Tasks view">
   <br>
   <sub>Running on macOS with sample tasks · The interface is currently in Simplified Chinese.</sub>
 </p>
+
+### Appearance and sound
+
+Click **设置** at the bottom of the sidebar or press **⌘,**. Choose Rose Whisper, Fields of Light or Moonlit Ink. The app starts with Rose Whisper and the Dew chime. Changes take effect immediately and stay on this Mac.
+
+Use the play buttons to preview Dew, Wood and Orbit. Select a card to set the sound or choose Silent. Chimes play after a local completion is saved. Reopening a task, undoing a change and syncing are silent.
+
+[Fields of Light](docs/images/parasol.png) · [Moonlit Ink](docs/images/monochrome.png)
+
+<details>
+<summary>View the settings panel</summary>
+
+<img src="docs/images/settings.png" width="812" alt="Three theme previews above a choice of three completion sounds with play buttons and a silent option">
+
+</details>
 
 ### Everyday use
 
@@ -36,7 +51,7 @@ Press **⌘N**, type a task and hit Return. Keep typing to add another. Click th
 
 ### Data and recovery
 
-The database lives at `~/Library/Application Support/ToDoAnything/Tasks.sqlite`. Use the bottom-left menu to export a portable `.todoarchive` or merge a backup. Plain UTF-8 archives contain a version header, one JSON object per line and a record count. Keep them private.
+The database lives at `~/Library/Application Support/ToDoAnything/Tasks.sqlite`. Use the top-right menu to export a portable `.todoarchive` or merge a backup. Plain UTF-8 archives contain a version header, one JSON object per line and a record count. Keep them private.
 
 To sync between Macs, select the same private iCloud Drive folder on each Mac. The app writes a separate snapshot per database inside **ToDoAnything Sync**. It watches the directory and reconciles on activation and after edits. macOS handles transport. There is no app server. The status refers to the local folder, not confirmation that another device has downloaded your changes.
 
@@ -44,7 +59,7 @@ Changes to different tasks merge independently. Concurrent edits to the same tas
 
 ### Build and verify
 
-On macOS with Xcode Command Line Tools and stable Rust installed, run
+On macOS with Xcode Command Line Tools, Python 3, and stable Rust installed, run
 
 ```sh
 cargo test --locked
@@ -52,4 +67,4 @@ bash scripts/build.sh
 bash scripts/check.sh
 ```
 
-The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises editing, 256 tasks, paging, search and a folder round trip. The screenshot is captured in a separate process. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.
+The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises editing, themes, sound selection, 256 tasks, paging, search and a folder round trip. The screenshot is captured in a separate process. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.

@@ -1,0 +1,151 @@
+{
+  "spec_id": "beabaa9cbf999c6efb569d357f2140c0b0c2106c7da18ade265e2e8786bbf0fa",
+  "policy": {
+    "name": "ToDoAnything",
+    "mode": "report-only",
+    "owner_review": [
+      "支持范围",
+      "关键指标",
+      "风险例外",
+      "每次正式发布"
+    ],
+    "scope_state": "待审，候选矩阵不构成支持承诺",
+    "environments": [
+      "macOS-13-arm64",
+      "macOS-15-arm64",
+      "macOS-26-arm64"
+    ],
+    "contract": "快建回车后进入收件箱，重开仍在。Swift 主界面通过 JSON 调 Rust，由 Rust 事务写 SQLite。归档先写临时文件再替换；单文件导入错误须回滚。同步按版本与写入方排序，需单独验证冲突可恢复性。iCloud 文件夹须由用户选择。保留上一版导出用于回退。",
+    "metric": "沿用现有脚本 10,000,000 字节作为观察参考，暂未签核。完整 --measure，非截图模式，13 个阶段，取主进程生命周期物理峰值。非预期丢失、跨账户串读和损坏导入部分写入均建议为 0，待审核。",
+    "reference_bytes": 10000000,
+    "approved_bytes": null,
+    "risk_exceptions": [],
+    "release": "每次须负责人亲审，工具无发布权限"
+  },
+  "scope": [
+    "macOS-13-arm64",
+    "macOS-15-arm64",
+    "macOS-26-arm64"
+  ],
+  "profiles": [
+    "base",
+    "desktop",
+    "ffi",
+    "store",
+    "sync"
+  ],
+  "rules": {
+    "base": "固定依赖与构建入口。错误可见且可恢复，日志不含用户内容。记录构建输入、工具链与制品校验值。",
+    "desktop": "主线程仅处理界面和状态提交。记录最低部署版本、签名、权限、存储位置和重置路径。对每个系统用户分别建库。",
+    "ffi": "在接口处声明缓冲区长度、所有权、释放函数、线程约束和错误码。禁止异常跨语言传播。",
+    "store": "写入使用事务，迁移前备份并校验，失败可回滚。并发更新校验版本，明确冲突策略和可见提示。",
+    "sync": "标识符和版本稳定，删除标记可传播，明确冲突优先级、离线重放和共享边界。禁止默认跨用户共享。"
+  },
+  "cases": {
+    "BUILD": {
+      "id": "BUILD",
+      "profile": "base",
+      "stage": "每次提交",
+      "steps": "全新检出并按锁文件构建，复核版本、架构和安装包摘要",
+      "expect": "构建日志、环境和摘要一致，缺任一项记未知"
+    },
+    "RECOVER": {
+      "id": "RECOVER",
+      "profile": "base",
+      "stage": "发布候选",
+      "steps": "执行核心操作，中断进程后重启，再做一次相同操作",
+      "expect": "无静默丢失或重复副作用，保留中断前后对账记录"
+    },
+    "FRESH": {
+      "id": "FRESH",
+      "profile": "desktop",
+      "stage": "发布候选",
+      "steps": "新系统账户从分发包安装，首次启动，拒绝可选权限后走核心流程并重开",
+      "expect": "结果持久化，可恢复权限，记录系统版本、架构和包摘要"
+    },
+    "UPGRADE": {
+      "id": "UPGRADE",
+      "profile": "desktop",
+      "stage": "发布候选",
+      "steps": "上一稳定版写入固定样本，覆盖安装后逐项比对，演练备份恢复",
+      "expect": "记录无异常变化，可按方案回退，旧版本和样本摘要可追踪"
+    },
+    "ACCOUNT": {
+      "id": "ACCOUNT",
+      "profile": "desktop",
+      "stage": "发布候选",
+      "steps": "两名非管理员轮流登录，各自创建唯一标记，重启搜索和导出，关闭主动共享",
+      "expect": "他人标记命中次数为 0，附独立账户实测记录"
+    },
+    "PEAK": {
+      "id": "PEAK",
+      "profile": "desktop",
+      "stage": "每次提交",
+      "steps": "独立进程完整运行约定交互序列，记录阶段物理占用与进程生命周期峰值，逐次列出原始字节",
+      "expect": "与已审批上限逐次比较。阶段缺失、返回异常或平台不符不能判为达标"
+    },
+    "SOAK": {
+      "id": "SOAK",
+      "profile": "desktop",
+      "stage": "周期",
+      "steps": "固定数据集重复打开关闭，保留各轮回落后占用、CPU、耗时和崩溃记录",
+      "expect": "报告样本量、趋势和最差值，未定预算只观察"
+    },
+    "ABI": {
+      "id": "ABI",
+      "profile": "ffi",
+      "stage": "每次提交",
+      "steps": "通过真实桥接层循环传递空值、Unicode、超长输入及正常请求，运行内存诊断",
+      "expect": "错误可判别，后续请求正常，无越界和重复释放报告"
+    },
+    "ATOMIC": {
+      "id": "ATOMIC",
+      "profile": "store",
+      "stage": "每次提交",
+      "steps": "非空目标导入截断、计数错误、尾部垃圾及非法记录，再重复导入正确样本",
+      "expect": "错误后目标逻辑记录逐项不变，正确样本导入两次只生效一次"
+    },
+    "WRITERS": {
+      "id": "WRITERS",
+      "profile": "store",
+      "stage": "每次提交",
+      "steps": "4 个写入者同时各写 5 条唯一记录，关闭重开后全量核对",
+      "expect": "20 个预期标记各出现一次，无写入错误"
+    },
+    "STORES": {
+      "id": "STORES",
+      "profile": "store",
+      "stage": "每次提交",
+      "steps": "两个独立存储分别写入不同标记，重开对比",
+      "expect": "只看到各自记录。该测试只验证数据库路径隔离"
+    },
+    "DISK": {
+      "id": "DISK",
+      "profile": "store",
+      "stage": "周期",
+      "steps": "隔离卷模拟空间不足与只读，再恢复可写并重试",
+      "expect": "错误可见，旧数据可读，重试不重复写入"
+    },
+    "REPLAY": {
+      "id": "REPLAY",
+      "profile": "sync",
+      "stage": "每次提交",
+      "steps": "三副本离线。A 删除原任务，B 和 C 各新建一条，再交错同步、重复同步和旧窗口写入",
+      "expect": "三方仅有预期两条，已删项未复活，过期写入被拒绝"
+    },
+    "CONFLICT": {
+      "id": "CONFLICT",
+      "profile": "sync",
+      "stage": "每次提交",
+      "steps": "两个副本各自更新同一项，交错提交并重复同步",
+      "expect": "各副本最终一致且原值被更新。另行核实胜出版本符合产品策略"
+    },
+    "REMOTE": {
+      "id": "REMOTE",
+      "profile": "sync",
+      "stage": "发布候选",
+      "steps": "两台真实设备在隔离共享目录断网编辑、恢复、制造延迟与重复投递",
+      "expect": "按批准冲突规则对账，明确覆盖提示及恢复方式，记录实机和同步提供方"
+    }
+  }
+}

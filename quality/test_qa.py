@@ -50,5 +50,26 @@ class Contract(unittest.TestCase):
         seq='\n'.join(f'{x} current_bytes=1 peak_bytes=2' for x in qa.PHASES)
         self.assertRaises(ValueError,qa.samples,seq+'\n'+seq)
 
+
+    def test_policy_drift(self):
+        import review,copy
+        a=dict(profiles=['base'],scope=['a','b'],cases={'first':{}},rules={},policy={'reference_bytes':10},spec_id='a')
+        b=copy.deepcopy(a)
+        b['policy']['reference_bytes']=11
+        b['scope'].remove('b')
+        b['cases'].clear()
+        self.assertEqual(len(review.changes(a,b)),3)
+        self.assertEqual(review.changes(a,a),[])
+
+    def test_hash(self):
+        import review,hashlib
+        from pathlib import Path
+        p=Path(__file__)
+        self.assertEqual(review.file_hash(p),hashlib.sha256(p.read_bytes()).hexdigest())
+
+    def test_nonmonotonic(self):
+        seq='\n'.join(f'{x} current_bytes=1 peak_bytes={20-i}' for i,x in enumerate(qa.PHASES))
+        self.assertRaises(ValueError,qa.samples,seq)
+
 if __name__=='__main__':
     unittest.main()

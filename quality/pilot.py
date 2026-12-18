@@ -8,6 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 import qa
+import review
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -67,6 +68,10 @@ def markdown(p,r):
         m.append('| '+cid+' · '+c['steps']+' | '+' | '.join(r['cells'][cid].values())+' |')
     m+=['','UNKNOWN 表示缺证、跳过或执行不完整。OBSERVE 表示有测量但阈值待审。数据库隔离和多副本用例不能替代真实账户与设备。','',
         '本次独立测试在临时目录运行。详细结果和阶段字节数见本步骤日志。','']
+    m+=['### 规格差异与追溯','']
+    m+=['- '+x for x in r.get('delta',[])] or ['与试点对照规格一致。对照文件不代表审批。']
+    m+=['', '安装包 SHA-256　'+str(r.get('dmg_sha256') or '缺失或不唯一'),'',
+        '执行器 SHA-256　'+str(r.get('adapter_sha256') or '未采集'),'']
     return '\n'.join(m)
 
 def main():
@@ -87,7 +92,17 @@ def main():
     r['os_version']=platform.mac_ver()[0]
     r['run']=os.getenv('GITHUB_RUN_ID','local')
     r['attempt']=os.getenv('GITHUB_RUN_ATTEMPT','local')
+    initial=HERE/'baseline.json'
+    old=json.loads(initial.read_text()) if initial.exists() else None
+    r['delta']=review.changes(old,review.baseline(p))
+    r['adapter_sha256']=qa.digest({name:review.file_hash(HERE/name) for name in
+                                  ['pilot.py','qa.py','scenarios.rs','review.py']})
+    dmgs=list((ROOT/'dist').glob('ToDoAnything-*.dmg'))
+    r['dmg_sha256']=review.file_hash(dmgs[0]) if len(dmgs)==1 and '--fresh-measure' in sys.argv else None
+    r['source_tests_sha256']=review.file_hash(ROOT/'tests/storage.rs')
     msg=markdown(p,r)
+    if r['delta']:
+        print('::warning::Quality specification changed. Owner review required for reserved decisions.')
     data=json.dumps(r,indent=2,ensure_ascii=False)
     (out/'evidence.json').write_text(data)
     (out/'REPORT.md').write_text(msg)

@@ -1,9 +1,15 @@
 import AppKit
 
+func probe(_ stage:String) {
+    if measuring { print("\(stage) current_bytes=\(footprint(0)) peak_bytes=\(footprint(1))"); fflush(stdout) }
+}
+
 final class App: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     var board: Board!
     func applicationDidFinishLaunching(_ notification:Notification) {
+        probe("app_ready")
+        NSWindow.allowsAutomaticWindowTabbing=false
         do {try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])}
         catch {NSAlert(error:error).runModal();NSApp.terminate(nil);return}
         let menu=NSMenu()
@@ -17,6 +23,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
         let editItem=NSMenuItem();menu.addItem(editItem);editItem.submenu=edit
         NSApp.mainMenu=menu
+        probe("menu")
         let rect=R(x:0,y:0,width:744,height:524)
         window=NSWindow(contentRect:rect,styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
         window.minSize=NSSize(width:620,height:490)
@@ -24,13 +31,17 @@ final class App: NSObject, NSApplicationDelegate {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent=true
         window.isReleasedWhenClosed=false
+        window.isRestorable=false
+        probe("window")
         board=Board(frame:rect)
         window.contentView=board
         board.mirror.changed = { [weak self] in self?.board.load() }
         board.load()
+        probe("loaded")
         window.center()
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(board)
+        probe("visible")
         NSApp.activate(ignoringOtherApps:true)
         NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
         if measuring {
@@ -54,6 +65,12 @@ final class App: NSObject, NSApplicationDelegate {
     func exercise(){
         let b=board!
         metric("launch")
+        if CommandLine.arguments.contains("--profile") {
+            print("profile ready")
+            fflush(stdout)
+            DispatchQueue.main.asyncAfter(deadline:.now()+8) {try? FileManager.default.removeItem(at:root);exit(0)}
+            return
+        }
         autoreleasepool {
             b.start("quick")
             b.fields[0].stringValue="整理本周会议纪要"
@@ -99,7 +116,9 @@ final class App: NSObject, NSApplicationDelegate {
         exit(0)
     }
 }
+probe("before_app")
 let application=NSApplication.shared
+probe("app")
 let delegate=App()
 application.setActivationPolicy(.regular)
 application.delegate=delegate

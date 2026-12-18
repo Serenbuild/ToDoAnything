@@ -7,8 +7,9 @@ app=build/ToDoAnything.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" dist
 cargo build --locked --release
 xcrun swiftc -Osize -whole-module-optimization -swift-version 5 -import-objc-header mac/Bridge.h mac/*.swift \
-  target/release/libtodoanything.a -lsqlite3 -framework AppKit -framework CoreText \
+  target/release/libtodoanything.a -lsqlite3 -framework AppKit -framework CoreText -framework AudioToolbox \
   -o "$app/Contents/MacOS/ToDoAnything"
+python3 scripts/chimes.py "$app/Contents/Resources"
 cp mac/Info.plist "$app/Contents/Info.plist"
 xcrun swift scripts/Icon.swift
 iconutil --convert icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
@@ -17,4 +18,4 @@ codesign --verify --strict "$app"
 mkdir -p build/image
 ditto "$app" build/image/ToDoAnything.app
 ln -sfn /Applications build/image/Applications
-hdiutil create -ov -volname ToDoAnything -srcfolder build/image -format UDZO "dist/ToDoAnything-0.1.0-preview-$arch.dmg"
+hdiutil create -ov -volname ToDoAnything -srcfolder build/image -format UDZO "dist/ToDoAnything-0.2.0-preview-$arch.dmg"

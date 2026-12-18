@@ -6,7 +6,7 @@ final class Board: NSView, NSTextFieldDelegate {
     let mirror = Mirror()
     let scopes = ["all","today","star","done"]
     let names = ["全部待办","今天","重要","已完成"]
-    let side:CGFloat = 184
+    let side:CGFloat = 198
     var scope = "all", list = "", search = ""
     var offset = 0, listOffset = 0, count = 0, selected = -1
     var counts = [0,0,0,0], tasks = [Dict](), lists = [Dict]()
@@ -15,11 +15,15 @@ final class Board: NSView, NSTextFieldDelegate {
     var fields = [NSTextField]()
     var mode = "", message = ""
     var draft = Dict(), undoTask: Dict?
-    var ink: Ink { Ink(dark: effectiveAppearance.bestMatch(from: [.darkAqua,.aqua]) == .darkAqua) }
+    var skin:Skin = .rose
+    var ink=Skin.rose.palette
+    let feedback=Feedback()
+    var settingsOpen=false, soundError=false
+    var focusIndex:Int?
     var w:CGFloat { bounds.width }
     var h:CGFloat { bounds.height }
-    var rows:Int { min(24,max(1,Int((h-164)/50))) }
-    var folderRows:Int { min(23,max(1,Int((h-314)/33))) }
+    var rows:Int { min(24,max(1,Int((h-167)/56))) }
+    var folderRows:Int { min(23,max(1,Int((h-380)/33))) }
     var heading:String { scope == "list" ? list : names[scopes.firstIndex(of:scope) ?? 0] }
 
     func load(reset:Bool = false) {
@@ -46,6 +50,7 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     override func mouseMoved(with event:NSEvent) {
         let p=convert(event.locationInWindow,from:nil)
+        if settingsRect.contains(p) != settingsRect.contains(hover) {needsDisplay=true}
         if (p.x<side) != (hover.x<side) || (p.x<side ? navRectIndex(p) != navRectIndex(hover) : rowRectIndex(p) != rowRectIndex(hover)) {needsDisplay=true}
         hover=p
     }
@@ -72,22 +77,22 @@ final class Board: NSView, NSTextFieldDelegate {
             let y=CGFloat(i)*65+83
             label(name,x,y,12,c.quiet,.medium)
             box(R(x:x,y:y+13,width:w-x-31,height:35),c.side,8)
+            box(R(x:x,y:y+13,width:w-x-31,height:35),c.rule,8,stroke:1)
         }
-        if !lists.isEmpty { label("选取清单  ⌄",w-42,148,12,c.green,.medium,120,right:true) }
-        for (i,s) in ["今天","明天","清除"].enumerated() {label(s,x+97+CGFloat(i)*54,213,12,c.green,.medium)}
+        if !lists.isEmpty { label("选取清单  ⌄",w-42,148,12,c.accent,.medium,120,right:true) }
+        for (i,s) in ["今天","明天","清除"].enumerated() {label(s,x+97+CGFloat(i)*54,213,12,c.accent,.medium)}
         label(message,x,h-83,12,c.coral,.regular,w-x-25)
         if !draft.str("id").isEmpty {label("删除任务",x,h-44,13,c.coral)}
         glyph("star",w-239,h-44,draft.flag("star") ? c.sun : c.quiet,solid:draft.flag("star"))
         label("取消",w-186,h-44,13,c.quiet)
-        box(R(x:w-120,y:h-62,width:89,height:36),rgb(0x08795e),9)
-        label("保存",w-89,h-44,13,.white,.semibold)
+        box(R(x:w-120,y:h-62,width:89,height:36),c.accent,9)
+        label("保存",w-89,h-44,13,c.onAccent,.semibold)
     }
     func positionFields() {
         for (i,f) in fields.enumerated() {
             switch mode {
             case "edit":f.frame=R(x:side+41,y:104+CGFloat(i)*65,width:max(50,w-side-82),height:23)
-            case "find":f.frame=R(x:side+67,y:38,width:max(50,w-side-145),height:23)
-            default:f.frame=R(x:side+66,y:h-50,width:max(50,w-side-141),height:23)
+            default:f.frame=R(x:side+69,y:87,width:max(50,w-side-151),height:23)
             }
         }
     }
@@ -111,6 +116,7 @@ final class Board: NSView, NSTextFieldDelegate {
             field.isBordered=false;field.drawsBackground=false
             field.focusRingType = .none
             field.font = .systemFont(ofSize:14)
+            field.textColor=ink.text
             field.usesSingleLineMode=true
             field.lineBreakMode = .byTruncatingTail
             field.delegate=self
@@ -185,7 +191,9 @@ final class Board: NSView, NSTextFieldDelegate {
     func toggle(_ key:String,_ t:Dict) {
         var item=t;item[key] = !t.flag(key)
         if mode=="find" {end()}
-        if persist(item,old:t) && key=="deleted" {end();message="已删除  ·  ⌘ Z 撤销"}
+        guard persist(item,old:t) else {return}
+        if key=="done" && item.flag("done") {feedback.play(feedback.selection)}
+        if key=="deleted" {end();message="已删除  ·  ⌘ Z 撤销"}
     }
     func choose(_ code:String,_ folder:String="") {
         guard mode != "edit" else {return}
@@ -196,6 +204,8 @@ final class Board: NSView, NSTextFieldDelegate {
         let p=convert(event.locationInWindow,from:nil)
         let x=p.x,y=p.y
         if y<26 {window?.performDrag(with:event);return}
+        if settingsOpen {settingsClick(p);return}
+        if settingsRect.contains(p) {showSettings();return}
         if mode=="edit" {
             if y<64 && x>w-70 {end()}
             if y>133 && y<161 && x>w-140 && !lists.isEmpty {
@@ -220,39 +230,41 @@ final class Board: NSView, NSTextFieldDelegate {
         }
         if x<side {
             for i in 0..<4 where navRect(i).contains(p) {choose(scopes[i]);return}
-            if y>h-42 {menuAt(p);return}
-            if y>h-67 && (listOffset>0 || lists.count>folderRows) {
-                listOffset=max(0,listOffset+(x<74 ? -folderRows:folderRows));load();return
+            if y>h-87 && y<h-63 && (listOffset>0 || lists.count>folderRows) {
+                if x<side/2 {listOffset=max(0,listOffset-folderRows)} else if lists.count>folderRows {listOffset+=folderRows};load();return
             }
-            if (y>210 && y<246) || (lists.isEmpty && y>246 && y<285){start("folder");return}
+            if (y>258 && y<293) || (lists.isEmpty && y>293 && y<327){start("folder");return}
             for (i,f) in lists.prefix(folderRows).enumerated() where folderRect(i).contains(p) {
                 choose("list",f.str("name"));return
             }
             return
         }
-        if y<80 {
-            if mode=="find" {end()}
-            else if x>w-56 {menuAt(p)}
-            else if x>w-103 {start("find")}
+        if y<62 {
+            if x>w-61 {menuAt(p)}
+            else if x>w-106 {start("find")}
+            else if x>w-230 {menuAt(p)}
             else {window?.performDrag(with:event)}
             return
         }
-        if y>h-70 {
-            if (mode=="quick" || mode=="folder") && x>w-73 {commit()} else if mode != "quick" && mode != "folder" {start("quick")}
+        if y<133 {
+            if mode=="find" || mode=="quick" || mode=="folder" {
+                if x>w-75 {if mode=="find" {end()} else {commit()}}
+            } else if addRect.contains(p) {start("quick")}
+            else {window?.performDrag(with:event)}
             return
         }
         for (i,t) in tasks.prefix(rows).enumerated() {
             let r=rowRect(i)
             if !r.contains(p) {continue}
-            if x<r.minX+38 {toggle("done",t)}
-            else if x>r.maxX-37 {toggle("star",t)}
+            if x<r.minX+45 {toggle("done",t)}
+            else if x>r.maxX-45 {toggle("star",t)}
             else {openTask(t)}
             return
         }
         end()
     }
     override func scrollWheel(with event:NSEvent) {
-        if mode=="edit" {return}
+        if mode=="edit" || settingsOpen {return}
         wheel -= event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1:40)
         let n=Int(wheel/32)
         if n==0 {return}
@@ -263,6 +275,10 @@ final class Board: NSView, NSTextFieldDelegate {
         load()
     }
     override func keyDown(with event:NSEvent) {
+        if settingsOpen {
+            if [53,36].contains(event.keyCode) {leaveSettings()}
+            return
+        }
         switch event.keyCode {
         case 125,126:
             let target=selected+(event.keyCode==125 ? 1:-1)
@@ -277,6 +293,8 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     override func performKeyEquivalent(with event:NSEvent)->Bool {
         guard event.modifierFlags.contains(.command) else {return super.performKeyEquivalent(with:event)}
+        if event.charactersIgnoringModifiers=="," {showSettings();return true}
+        if settingsOpen {return super.performKeyEquivalent(with:event)}
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "n":start(event.modifierFlags.contains(.shift) ? "folder":"quick")
         case "f":start("find")

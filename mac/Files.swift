@@ -7,6 +7,8 @@ extension Board {
             let item=m.addItem(withTitle:name,action:action,keyEquivalent:"")
             item.target=self
         }
+        option("设置…",#selector(showSettings))
+        m.addItem(.separator())
         option("新建任务…",#selector(detail))
         option("新建清单…",#selector(folderAction))
         if undoTask != nil {option("撤销上一步",#selector(undoLast))}

@@ -14,6 +14,9 @@ final class App: NSObject, NSApplicationDelegate {
         catch {NSAlert(error:error).runModal();NSApp.terminate(nil);return}
         let menu=NSMenu()
         let app=NSMenu()
+        let settings=app.addItem(withTitle:"设置…",action:#selector(App.preferences),keyEquivalent:",")
+        settings.target=self
+        app.addItem(.separator())
         app.addItem(withTitle:"隐藏 ToDoAnything",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
         app.addItem(withTitle:"退出 ToDoAnything",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         let appItem=NSMenuItem();menu.addItem(appItem);appItem.submenu=app
@@ -24,9 +27,9 @@ final class App: NSObject, NSApplicationDelegate {
         let editItem=NSMenuItem();menu.addItem(editItem);editItem.submenu=edit
         NSApp.mainMenu=menu
         probe("menu")
-        let rect=R(x:0,y:0,width:744,height:524)
+        let rect=R(x:0,y:0,width:812,height:588)
         window=NSWindow(contentRect:rect,styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
-        window.minSize=NSSize(width:620,height:490)
+        window.minSize=NSSize(width:684,height:520)
         window.title="ToDoAnything"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent=true
@@ -35,6 +38,7 @@ final class App: NSObject, NSApplicationDelegate {
         probe("window")
         board=Board(frame:rect)
         window.contentView=board
+        board.useSkin(measuring ? .rose : Skin(rawValue:UserDefaults.standard.string(forKey:"skin") ?? "") ?? .rose)
         board.mirror.changed = { [weak self] in self?.board.load() }
         board.load()
         probe("loaded")
@@ -53,6 +57,7 @@ final class App: NSObject, NSApplicationDelegate {
             board.mirror.connect(URL(fileURLWithPath:path))
         }
     }
+    @objc func preferences(){board.showSettings()}
     @objc func dayChanged(){board.load()}
     func applicationDidBecomeActive(_ notification:Notification) {
         guard board != nil else {return}
@@ -82,10 +87,12 @@ final class App: NSObject, NSApplicationDelegate {
             b.displayIfNeeded()
             b.commit()
             b.toggle("star",b.tasks[0])
+            precondition(b.feedback.plays==0)
             b.toggle("done",b.tasks[0])
             b.choose("done")
             precondition(b.count==1 && b.tasks[0].flag("star"))
             b.toggle("done",b.tasks[0]);b.choose("all")
+            precondition(b.feedback.plays==1)
             metric("editing")
         }
         let demo=[("给阳台的薄荷浇水","生活"),("预约周六的羽毛球场","运动"),("读完《看不见的城市》","阅读"),("校对产品发布说明","工作"),("整理旅行照片","生活")]
@@ -94,12 +101,47 @@ final class App: NSObject, NSApplicationDelegate {
         }
         b.displayIfNeeded()
         metric("list")
-        if CommandLine.arguments.contains("--snapshot") {
-            if let bitmap=b.bitmapImageRepForCachingDisplay(in:b.bounds) {
+        func capture(_ name:String) {
+            autoreleasepool {
+                b.displayIfNeeded()
+                let bitmap=b.bitmapImageRepForCachingDisplay(in:b.bounds)!
                 b.cacheDisplay(in:b.bounds,to:bitmap)
-                try! bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("dist/Preview.png"))
+                let dest=URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("dist/\(name).png")
+                try! bitmap.representation(using:.png,properties:[:])!.write(to:dest)
             }
+        }
+        if CommandLine.arguments.contains("--snapshot") {
+            for theme in Skin.allCases {
+                b.useSkin(theme)
+                capture(theme == .rose ? "Preview":theme.rawValue)
+            }
+            b.useSkin(.rose);b.showSettings();capture("Settings")
+            b.leaveSettings();b.openTask(b.tasks[0]);capture("Editor");b.end()
         } else {
+            b.start("quick")
+            b.fields[0].stringValue="草稿"
+            b.showSettings()
+            for (i,skin) in Skin.allCases.enumerated() {
+                let r=b.themeRect(i)
+                b.settingsClick(P(x:r.midX,y:r.midY))
+                precondition(b.skin==skin)
+                b.displayIfNeeded()
+            }
+            for (i,tone) in Chime.allCases.enumerated() {
+                let r=b.toneRect(i)
+                b.settingsClick(P(x:r.midX,y:r.midY))
+                precondition(!b.soundError && b.feedback.selection==tone)
+            }
+            precondition(b.feedback.plays==4)
+            let demoButton=b.previewRect(1)
+            b.settingsClick(P(x:demoButton.midX,y:demoButton.midY))
+            precondition(b.feedback.selection == .silent && b.feedback.plays==5)
+            b.leaveSettings()
+            precondition(b.fields[0].stringValue=="草稿" && !b.fields[0].isHidden)
+            b.end()
+            b.toggle("done",b.tasks[0]);b.choose("done");b.toggle("done",b.tasks[0]);b.choose("all")
+            precondition(b.feedback.plays==5)
+            metric("themes_chimes")
             for i in 0..<250 {
                 autoreleasepool {precondition(call(["cmd":"save","task":["title":"记录 \(i)"]])["error"]==nil)}
             }

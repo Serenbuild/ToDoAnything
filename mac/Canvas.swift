@@ -2,93 +2,141 @@ import AppKit
 import CoreText
 
 extension Board {
-    func navRect(_ i:Int) -> R { R(x:12,y:62+CGFloat(i)*36,width:side-24,height:33) }
-    func folderRect(_ i:Int) -> R {R(x:12,y:247+CGFloat(i)*33,width:side-24,height:31)}
-    func rowRect(_ i:Int) -> R {R(x:side+19,y:91+CGFloat(i)*50,width:w-side-38,height:49)}
-    func nav(_ r:R,_ name:String,_ icon:String,_ tint:NSColor,_ n:Int,_ active:Bool,_ c:Ink) {
-        if active || r.contains(hover) {box(r,active ? c.tint : c.rule,8)}
-        glyph(icon,r.minX+19,r.midY,active ? c.green : tint)
-        label(name,r.minX+37,r.midY,13,active ? c.green : c.text,active ? .semibold : .regular,r.width-70)
-        if n>0 {label(String(n),r.maxX-10,r.midY,11,active ? c.green : c.quiet,.medium,30,right:true)}
+    var addRect:R {R(x:w-141,y:79,width:111,height:37)}
+    func navRect(_ i:Int) -> R {R(x:13,y:110+CGFloat(i)*36,width:side-26,height:34)}
+    func folderRect(_ i:Int) -> R {R(x:13,y:293+CGFloat(i)*33,width:side-26,height:31)}
+    func rowRect(_ i:Int) -> R {R(x:side+30,y:141+CGFloat(i)*56,width:w-side-60,height:56)}
+    func nav(_ r:R,_ name:String,_ icon:String,_ tint:NSColor,_ n:Int,_ chosen:Bool,_ c:Ink) {
+        let active=chosen && !settingsOpen
+        if active || r.contains(hover) {box(r,active ? c.tint : c.hover,9)}
+        glyph(icon,r.minX+19,r.midY,active ? c.accent : tint)
+        label(name,r.minX+38,r.midY,13,active ? c.accent : c.quiet,.semibold,r.width-72)
+        if n>0 {label(String(n),r.maxX-13,r.midY,11,active ? c.accent : c.quiet,.medium,33,right:true)}
+    }
+    func sidebar(_ c:Ink) {
+        box(R(x:0,y:0,width:side,height:h),c.side)
+        box(R(x:side-1,y:0,width:1,height:h),c.rule)
+        let mark=NSBezierPath(roundedRect:R(x:23,y:37,width:32,height:32),xRadius:10,yRadius:10)
+        NSGradient(starting:c.light,ending:c.accent)?.draw(in:mark,angle:55)
+        line([P(x:31,y:53),P(x:37,y:59),P(x:47,y:48)],c.onAccent,3)
+        box(R(x:30,y:45,width:4,height:4),c.onAccent,2)
+        let first=NSAttributedString(string:"todo",attributes:[.font:NSFont.systemFont(ofSize:16,weight:.bold),.foregroundColor:c.text])
+        let brand=NSMutableAttributedString(attributedString:first)
+        brand.append(NSAttributedString(string:"anything",attributes:[.font:NSFont.systemFont(ofSize:16,weight:.bold),.foregroundColor:c.accent]))
+        brand.draw(at:P(x:64,y:43))
+        label("工作区",27,94,11,c.quiet,.semibold)
+        for i in scopes.indices {nav(navRect(i),names[i],scopes[i],c.quiet,counts[i],scope==scopes[i],c)}
+        label("我的清单",27,275,11,c.quiet,.semibold)
+        glyph("plus",side-32,275,c.accent)
+        let palette=[c.accent,c.success,c.sun,c.quiet,c.light]
+        for (i,f) in lists.prefix(folderRows).enumerated() {
+            let name=f.str("name")
+            nav(folderRect(i),name,"list",palette[(i+listOffset)%palette.count],f.num("count"),scope=="list" && list==name,c)
+        }
+        if lists.isEmpty {label("＋  新建清单",26,310,12,c.accent)}
+        if lists.count>folderRows || listOffset>0 {
+            centered("‹       \(listOffset+1)–\(listOffset+min(lists.count,folderRows))       ›",side/2,h-75,11,c.quiet,.medium)
+        }
+        box(R(x:22,y:h-63,width:side-44,height:1),c.rule)
+        if settingsOpen || settingsRect.contains(hover) {box(settingsRect,c.tint,9)}
+        glyph("settings",32,h-35,settingsOpen ? c.accent:c.quiet)
+        label("设置",51,h-35,13,settingsOpen ? c.accent:c.text,.semibold)
+        label("⌘ ,",side-27,h-35,12,c.quiet,.medium,40,right:true)
+    }
+    func pageTitle(_ text:String,_ x:CGFloat,_ y:CGFloat,_ c:Ink) {
+        let width=w-x-168
+        let size:CGFloat=26
+        label(text,x,y,size,c.text,.bold,width)
+        let end=measure(text,size,.bold)
+        if end<width {label(".",x+end+1,y,size,c.accent,.bold)}
+    }
+    func topbar(_ c:Ink) {
+        let x=side+30
+        label(settingsOpen ? "偏好":"工作区",x,40,12,c.quiet,.medium)
+        label("›",x+48,40,16,c.quiet)
+        label(settingsOpen ? "设置":heading,x+66,40,12,c.text,.medium,w-x-310)
+        box(R(x:side,y:61,width:w-side,height:1),c.rule)
+        if !settingsOpen {
+            let left=w-123-measure(mirror.status,11,.medium)
+            glyph("dot",left-11,40,mirror.lastError.isEmpty ? c.success:c.coral)
+            label(mirror.status,left,40,11,c.quiet,.medium)
+            box(R(x:w-104,y:32,width:1,height:16),c.rule)
+            glyph("search",w-80,39,c.quiet)
+            glyph("more",w-40,40,c.quiet)
+        }
     }
     func paint() {
         let c=ink
         box(bounds,c.bg)
-        box(R(x:0,y:0,width:side,height:h),c.side)
-        box(R(x:side-1,y:0,width:1,height:h),c.rule)
-        for i in 0..<4 {nav(navRect(i),names[i],scopes[i],[c.green,c.coral,c.sun,c.quiet][i],counts[i],scope==scopes[i],c)}
-        label("我的清单",25,228,11,c.quiet,.semibold)
-        glyph("plus",side-29,228,c.quiet)
-        let palette=[0x4b9a96,0x8094d0,0xe4936a,0xb48dcc,0x9bad73]
-        for (i,f) in lists.prefix(folderRows).enumerated() {
-            let name=f.str("name")
-            nav(folderRect(i),name,"list",rgb(palette[(i+listOffset)%palette.count]),f.num("count"),scope=="list" && list==name,c)
+        if skin == .parasol {
+            NSGradient(starting:c.bg,ending:c.secondary.withAlphaComponent(0.52))?.draw(in:bounds,angle:45)
         }
-        if lists.isEmpty {label("＋  新建清单",25,265,12,c.quiet)}
-        if lists.count>folderRows || listOffset>0 {
-            label("‹   \(listOffset+1)–\(listOffset+min(lists.count,folderRows))   ›",32,h-53,11,c.quiet)
-        }
-        glyph(mirror.folder==nil ? "dot" : "sync",27,h-26,mirror.lastError.isEmpty ? c.green : c.coral)
-        label(mirror.status,43,h-26,12,c.quiet,.medium,106)
-        glyph("more",side-29,h-26,c.quiet)
-        if mode=="edit" { drawEditor(c);return }
-        let x=side+31
-        let date=day()
-        if mode=="find" {
-            box(R(x:x-3,y:29,width:w-x-30,height:39),c.side,10)
-            glyph("search",x+15,47,c.green);glyph("close",w-53,48,c.quiet)
+        sidebar(c)
+        if !settingsOpen && mode=="edit" {drawEditor(c);return}
+        topbar(c)
+        if settingsOpen {paintPreferences(c);return}
+        let x=side+30, date=day()
+        if mode=="find" || mode=="quick" || mode=="folder" {
+            let bar=R(x:x,y:78,width:w-x-30,height:40)
+            box(bar,c.side,10)
+            box(bar,c.accent,10,stroke:1)
+            glyph(mode=="find" ? "search":"plus",x+18,98,c.accent)
+            if mode=="find" {glyph("close",w-52,98,c.quiet)}
+            else {label("↵",w-59,98,17,c.accent,.medium)}
         } else {
-            label(heading,x,43,24,c.text,.bold,w-x-110)
+            pageTitle(heading,x,92,c)
             let weekday = ["日","一","二","三","四","五","六"][Calendar.current.component(.weekday,from:Date())-1]
             let caption=scope=="today" ? "含逾期  ·  \(count) 项" : "\(count) 项"
-            label("\(date.dropFirst(5).replacingOccurrences(of:"-",with:" / "))  周\(weekday)    ·    \(caption)",x+1,71,12,c.quiet,.medium)
-            glyph("search",w-77,46,c.quiet)
-            glyph("more",w-36,47,c.quiet)
+            label("\(date.dropFirst(5).replacingOccurrences(of:"-",with:" / "))  周\(weekday)    ·    \(caption)",x+1,120,12,c.quiet,.medium)
+            box(addRect,c.accent,10)
+            glyph("plus",addRect.minX+21,addRect.midY,c.onAccent)
+            label("添加任务",addRect.minX+38,addRect.midY,13,c.onAccent,.semibold)
         }
         if count==0 {
-            let mid=(w+side)/2, y=(h+10)/2
-            box(R(x:mid-25,y:y-58,width:50,height:50),c.tint,25)
-            if mode=="find" {glyph("search",mid,y-34,c.green)}
-            else {line([P(x:mid-10,y:y-34),P(x:mid-3,y:y-27),P(x:mid+11,y:y-41)],c.green,3)}
-            let empty = ["all":"留一点空白给自己","today":"今天的事都完成了","star":"还没有标星的任务","done":"完成的任务会留在这里","list":"清单还是空的"]
-            centered(mode=="find" ? "没有匹配的任务" : empty[scope]!,mid,y+18,15,c.text,.semibold)
-            centered(mode=="find" ? "试试其他关键词" : (scope=="star" ? "点一下任务右侧的星标" : "按 ⌘ N 添加任务"),mid,y+44,12,c.quiet,.regular)
-        }
-        let tomorrow=day(1)
-        for (i,t) in tasks.prefix(rows).enumerated() {
-            let r=rowRect(i), y=r.midY, done=t.flag("done"), due=t.str("due")
-            if selected==i || r.contains(hover) {box(r,selected==i ? c.tint : c.hover,9)}
-            else if i>0 {box(R(x:r.minX+41,y:r.minY,width:r.width-54,height:0.7),c.rule)}
-            glyph(done ? "done":"circle",r.minX+19,y,done ? rgb(0x269c7b) : c.quiet,solid:done)
-            var meta = [String]()
-            if !t.str("list").isEmpty && scope != "list" {meta.append(t.str("list"))}
-            if !t.str("note").isEmpty {meta.append(t.str("note").replacingOccurrences(of:"\n",with:" "))}
-            let width = r.width-(due.isEmpty ? 86:166)
-            label(t.str("title"),r.minX+41,y-(meta.isEmpty ? 0:8),14,done ? c.quiet : c.text,.medium,width)
-            label(meta.joined(separator:"  ·  "),r.minX+41,y+11,11,c.quiet,.regular,width)
-            if !due.isEmpty {
-                let short = due==date ? "今天" : due==tomorrow ? "明天" : due.prefix(4)==date.prefix(4) ? String(due.suffix(5)) : due
-                label(short,r.maxX-45,y,11,done ? c.quiet : due<date ? c.coral : due==date ? c.green : c.quiet,.medium,76,right:true)
+            let mid=(w+side)/2, y=(h+136)/2
+            box(R(x:mid-38,y:y-76,width:76,height:76),c.tint,38)
+            box(R(x:mid-23,y:y-61,width:46,height:46),c.soft,15)
+            glyph(mode=="find" ? "search":"check",mid,y-38,c.accent)
+            let empty=["all":"留一点空白给自己","today":"今天的事都完成了","star":"还没有标星的任务","done":"完成的任务会留在这里","list":"清单还是空的"]
+            centered(mode=="find" ? "没有匹配的任务" : empty[scope]!,mid,y+22,16,c.text,.semibold)
+            centered(mode=="find" ? "试试其他关键词" : (scope=="star" ? "点一下任务右侧的星标" : "按 ⌘ N 添加任务"),mid,y+49,12,c.quiet,.regular)
+        } else {
+            let card=R(x:x,y:141,width:w-x-30,height:CGFloat(min(rows,tasks.count))*56)
+            box(card,c.side,14)
+            let tomorrow=day(1)
+            for (i,t) in tasks.prefix(rows).enumerated() {
+                let r=rowRect(i), y=r.midY, done=t.flag("done"), due=t.str("due")
+                if selected==i || r.contains(hover) {box(r.insetBy(dx:3,dy:3),selected==i ? c.tint : c.hover,10)}
+                if i>0 {box(R(x:r.minX+16,y:r.minY,width:r.width-32,height:0.6),c.rule)}
+                glyph(done ? "done":"circle",r.minX+25,y,done ? rgb(0x218766) : c.quiet,solid:done)
+                var meta=[String]()
+                if !t.str("list").isEmpty && scope != "list" {meta.append(t.str("list"))}
+                if !t.str("note").isEmpty {meta.append(t.str("note").replacingOccurrences(of:"\n",with:" "))}
+                let width=r.width-(due.isEmpty ? 96:189)
+                label(t.str("title"),r.minX+48,y-(meta.isEmpty ? 0:9),14,done ? c.quiet:c.text,.semibold,width)
+                label(meta.joined(separator:"  ·  "),r.minX+48,y+12,11,c.quiet,.regular,width)
+                if !due.isEmpty {
+                    let short=due==date ? "今天" : due==tomorrow ? "明天" : due.prefix(4)==date.prefix(4) ? String(due.suffix(5)) : due
+                    let color=done ? c.quiet : due<date ? c.coral : due==date ? c.accent : c.quiet
+                    let tw=measure(short,11,.medium)+18
+                    box(R(x:r.maxX-51-tw,y:y-11,width:tw,height:22),color.withAlphaComponent(0.09),7)
+                    label(short,r.maxX-60,y,11,color,.medium,80,right:true)
+                }
+                glyph("star",r.maxX-25,y,t.flag("star") ? c.sun : c.quiet.withAlphaComponent(0.65),solid:t.flag("star"))
             }
-            glyph("star",r.maxX-19,y,t.flag("star") ? c.sun : c.quiet.withAlphaComponent(0.55),solid:t.flag("star"))
+            box(card,c.rule,14,stroke:1)
         }
         if count>rows {
-            let span=CGFloat(rows)*50
-            box(R(x:w-6,y:91+span*CGFloat(offset)/CGFloat(count),width:3,height:span*CGFloat(rows)/CGFloat(count)),c.rule,1.5)
+            let span=CGFloat(rows)*56
+            box(R(x:w-15,y:141+span*CGFloat(offset)/CGFloat(count),width:3,height:span*CGFloat(rows)/CGFloat(count)),c.quiet.withAlphaComponent(0.45),1.5)
         }
-        let bar=R(x:x-6,y:h-61,width:w-x-20,height:42)
-        box(bar,c.side,11)
-        if mode=="quick" || mode=="folder" {box(bar,c.green,11,stroke:1)}
-        glyph("plus",x+13,bar.midY,c.green)
-        if mode != "quick" && mode != "folder" {
-            label("添加任务",x+35,bar.midY,14,c.green,.medium)
-            label("⌘ N",bar.maxX-18,bar.midY,12,c.quiet,.medium,48,right:true)
-        } else {label("↵",bar.maxX-17,bar.midY,16,c.green,.medium,26,right:true)}
-        if !message.isEmpty {label(message,x,h-12,11,c.coral,.medium,w-x-16)}
+        if !message.isEmpty {label(message,x,h-14,11,c.coral,.medium,w-x-16)}
+    }
+    func measure(_ s:String,_ size:CGFloat,_ weight:NSFont.Weight)->CGFloat {
+        let raw=CTLineCreateWithAttributedString(NSAttributedString(string:s,attributes:[.font:boardFont(size,weight)]))
+        return CGFloat(CTLineGetTypographicBounds(raw,nil,nil,nil))
     }
     func centered(_ s:String,_ x:CGFloat,_ y:CGFloat,_ size:CGFloat,_ color:NSColor,_ weight:NSFont.Weight) {
-        let raw=CTLineCreateWithAttributedString(NSAttributedString(string:s,attributes:[.font:boardFont(size,weight)]))
-        let width=CGFloat(CTLineGetTypographicBounds(raw,nil,nil,nil))
-        label(s,x-width/2,y,size,color,weight)
+        label(s,x-measure(s,size,weight)/2,y,size,color,weight)
     }
 }

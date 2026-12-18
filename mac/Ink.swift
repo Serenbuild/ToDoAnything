@@ -7,20 +7,37 @@ func rgb(_ c: Int) -> NSColor {
     NSColor(srgbRed: CGFloat(c >> 16) / 255, green: CGFloat((c >> 8) & 255) / 255,
             blue: CGFloat(c & 255) / 255, alpha: 1)
 }
-struct Ink {
-    let bg, side, text, quiet, rule, green, tint, sun, coral, hover: NSColor
-    init(dark: Bool) {
-        bg = rgb(dark ? 0x1c2023 : 0xffffff)
-        side = rgb(dark ? 0x161a1d : 0xf5f7f7)
-        text = rgb(dark ? 0xe6edeb : 0x1e3030)
-        quiet = rgb(dark ? 0x9caead : 0x6e807e)
-        rule = rgb(dark ? 0x323b3c : 0xe8eeee)
-        green = rgb(dark ? 0x78d8bb : 0x08795e)
-        tint = rgb(dark ? 0x243f38 : 0xe0f2ec)
-        sun = rgb(dark ? 0xf6bf64 : 0xd89222)
-        coral = rgb(dark ? 0xff9185 : 0xc94938)
-        hover = rgb(dark ? 0x282f33 : 0xf6f9f8)
+enum Skin: String, CaseIterable {
+    case rose, parasol, monochrome
+    var title:String {
+        switch self {
+        case .rose: return "玫瑰轻语"
+        case .parasol: return "晴光漫野"
+        case .monochrome: return "月下墨影"
+        }
     }
+    var palette:Ink {
+        switch self {
+        case .rose:
+            return Ink(bg:rgb(0xfff7fa),side:rgb(0xfffbfc),text:rgb(0x39252e),quiet:rgb(0x916d7d),
+                rule:rgb(0xe8d4dd),accent:rgb(0xd1244f),tint:rgb(0xfff0f5),sun:rgb(0xbb8955),
+                coral:rgb(0xc23e5a),hover:rgb(0xfff1f6),light:rgb(0xe16c94),success:rgb(0x21ae80),
+                onAccent:.white,soft:rgb(0xf9dce7),secondary:rgb(0xf9e6ed))
+        case .parasol:
+            return Ink(bg:rgb(0xf8fcff),side:rgb(0xfefdf9),text:rgb(0x263039),quiet:rgb(0x4c5b66),
+                rule:rgb(0xd6dee4),accent:rgb(0x35728e),tint:rgb(0xe5f3fa),sun:rgb(0x9d7618),
+                coral:rgb(0xb7534b),hover:rgb(0xf2f9fd),light:rgb(0x7db9d2),success:rgb(0x4f5e39),
+                onAccent:.white,soft:rgb(0xcde7f5),secondary:rgb(0xe4efdc))
+        case .monochrome:
+            return Ink(bg:rgb(0x09090b),side:rgb(0x18181b),text:rgb(0xfafafa),quiet:rgb(0xb0b0ba),
+                rule:rgb(0x3f3f46),accent:rgb(0xfafafa),tint:rgb(0x27272a),sun:rgb(0xfbbf24),
+                coral:rgb(0xfb7185),hover:rgb(0x27272a),light:rgb(0xd4d4d8),success:rgb(0x34d399),
+                onAccent:rgb(0x18181b),soft:rgb(0x3f3f46),secondary:rgb(0x27272a))
+        }
+    }
+}
+struct Ink {
+    let bg,side,text,quiet,rule,accent,tint,sun,coral,hover,light,success,onAccent,soft,secondary:NSColor
 }
 func box(_ r: R, _ color: NSColor, _ radius: CGFloat = 0, stroke: CGFloat = 0) {
     let path = NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius)
@@ -78,6 +95,19 @@ func glyph(_ kind:String, _ x:CGFloat, _ y:CGFloat, _ color:NSColor, solid:Bool 
         if fill {path.fill()} else {path.stroke()}
     }
     switch kind {
+    case "settings":
+        for (i,dy) in [CGFloat(-5),0,5].enumerated() {
+            let dx:CGFloat = i==1 ? 3 : -3
+            line([p(-7,dy),p(dx-2,dy)],color,1.4)
+            line([p(dx+2,dy),p(7,dy)],color,1.4)
+            box(R(x:x+dx-1.8,y:y+dy-1.8,width:3.6,height:3.6),color,1.8,stroke:1.3)
+        }
+    case "play":
+        let path=NSBezierPath()
+        path.move(to:p(-3,-5));path.line(to:p(5,0));path.line(to:p(-3,5));path.close()
+        color.setFill();path.fill()
+    case "check":
+        line([p(-5,0),p(-1,4),p(6,-4)],color,2)
     case "today":
         ring(4)
         for i in 0..<8 {

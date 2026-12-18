@@ -1,7 +1,7 @@
 <h1 align="center">ToDoAnything</h1>
 
 <p align="center">
-  <img alt="v0.2.0 preview" src="https://img.shields.io/badge/version-0.2.0_preview-d1244f?style=flat">
+  <img alt="v0.3.0 preview" src="https://img.shields.io/badge/version-0.3.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -22,32 +22,40 @@
   <sub>Running on macOS with sample tasks · The interface is currently in Simplified Chinese.</sub>
 </p>
 
+### Type and press Return
+
+Start typing as soon as the window opens. **Return** saves the task and leaves the cursor ready for the next one. The menu on the right of the entry field sets the destination for consecutive entries. Selecting a sidebar view resets the destination.
+
+- All Tasks sends new tasks to the pinned Inbox (收件箱). It also shows previously unfiled tasks alongside any existing list named 收件箱, without rewriting records.
+- Select a list to add tasks there. Today sets the due date to today, and Important adds a star, even when you pick another destination from the menu.
+- Click a list’s dot or right-click its name to [choose a color](docs/images/colors.png). Select 自动 to reset. Colors are stored by list name on this Mac and survive reordering and theme changes.
+
 ### Appearance and sound
 
-Click **设置** at the bottom of the sidebar or press **⌘,**. Choose Rose Whisper, Fields of Light or Moonlit Ink. The app starts with Rose Whisper and the Dew chime. Changes take effect immediately and stay on this Mac.
+Click **设置** at the bottom of the sidebar or press **⌘,**. Choose Rose Whisper, Fields of Light, Moonlit Ink or Pine Spring. The app starts with Rose Whisper and the Dew chime. Changes take effect immediately and stay on this Mac.
 
 Use the play buttons to preview Dew, Wood and Orbit. Select a card to set the sound or choose Silent. Chimes play after a local completion is saved. Reopening a task, undoing a change and syncing are silent.
 
-[Fields of Light](docs/images/parasol.png) · [Moonlit Ink](docs/images/monochrome.png)
+[Pine Spring](docs/images/pine.png) · [Fields of Light](docs/images/parasol.png) · [Moonlit Ink](docs/images/monochrome.png)
 
 <details>
 <summary>View the settings panel</summary>
 
-<img src="docs/images/settings.png" width="812" alt="Three theme previews above a choice of three completion sounds with play buttons and a silent option">
+<img src="docs/images/settings.png" width="812" alt="Four theme previews above a choice of three completion sounds with play buttons and a silent option">
 
 </details>
 
 ### Everyday use
 
-Press **⌘N**, type a task and hit Return. Keep typing to add another. Click the circle to complete, the star to prioritize or the title to edit the list, due date and note. Today includes overdue items. A new list appears when you save its first task.
+Click the circle to complete, the star to prioritize or the title to edit the list, due date and note. Today includes overdue items. A new list appears when you save its first task.
 
 | Action | Keys |
 | --- | --- |
-| Add task / create a list | ⌘N / ⇧⌘N |
+| Focus task entry / create a list | ⌘N / ⇧⌘N |
 | Search this view | ⌘F |
 | All, Today, Starred, Completed | ⌘1–4 |
 | Select, edit, complete | ↑ ↓, Return, Space |
-| Leave the editor / undo last saved change | Esc / ⌘Z outside text fields |
+| Leave the editor / undo last saved change | Esc / ⌘Z with empty task entry |
 
 ### Data and recovery
 
@@ -67,4 +75,4 @@ bash scripts/build.sh
 bash scripts/check.sh
 ```
 
-The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises editing, themes, sound selection, 256 tasks, paging, search and a folder round trip. The screenshot is captured in a separate process. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.
+The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises consecutive entries, editing, list colors, themes, sound selection, 256 tasks, paging, search and a folder round trip. The screenshot is captured in a separate process. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.

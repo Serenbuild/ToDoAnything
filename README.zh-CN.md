@@ -1,7 +1,7 @@
 <h1 align="center">ToDoAnything</h1>
 
 <p align="center">
-  <img alt="v0.2.0 preview" src="https://img.shields.io/badge/version-0.2.0_preview-d1244f?style=flat">
+  <img alt="v0.3.0 preview" src="https://img.shields.io/badge/version-0.3.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -22,29 +22,38 @@
   <sub>macOS 实际运行截图 · 示例任务</sub>
 </p>
 
+### 打开就能记
+
+在主界面输入任务，按 **回车** 保存。光标留在输入框，可以接着记下一条。输入框右边显示目标清单，点击可切换。连续录入时会沿用所选清单，点击侧栏可重新指定。
+
+- 「全部待办」默认存入置顶的「收件箱」。旧版本未归类的任务和原有同名清单会一起显示，不改写原记录。
+- 进入某个清单后，直接输入就存到该清单。在「今天」或「重要」中切换目标清单，仍会自动设置今天到期或加星。
+- 点击清单左侧的小圆点或右键点击清单，选一种颜色。点「自动」恢复默认。圆点颜色按清单名称保存在本机，不随皮肤、排序或分页改变。
+
+[查看清单配色](docs/images/colors.png)
+
 ### 外观与提示音
 
-点左下角的「设置」或按 **⌘,**，选择玫瑰轻语、晴光漫野或月下墨影。默认皮肤是「玫瑰轻语」，默认提示音是「露珠」。两项设置都即时生效，保存在这台 Mac 上。
+点左下角的「设置」或按 **⌘,**，选择「玫瑰轻语」「晴光漫野」「月下墨影」或「松林清泉」。默认皮肤是「玫瑰轻语」，默认提示音是「露珠」。两项设置都即时生效，保存在这台 Mac 上。
 
 点播放键试听「露珠」「木语」「星轨」，点卡片选用，也可以选择「静音」。只有在本机勾选任务并保存成功时才会播放。取消完成、撤销和同步都不会发声。
 
-[查看晴光漫野](docs/images/parasol.png) · [查看月下墨影](docs/images/monochrome.png)
+[查看松林清泉](docs/images/pine.png) · [查看晴光漫野](docs/images/parasol.png) · [查看月下墨影](docs/images/monochrome.png)
 
 <details>
 <summary>查看设置界面</summary>
 
-<img src="docs/images/settings.png" width="812" alt="设置页，上方是三套皮肤预览，下方是三个可试听的完成提示音和静音选项">
+<img src="docs/images/settings.png" width="812" alt="设置页，上方是四套皮肤预览，下方是三个可试听的完成提示音和静音选项">
 
 </details>
 
-### 从第一条待办开始
+### 常用操作
 
-- 按 ⌘N 输入任务，回车保存，可继续录入。按 Esc 离开。
+- 按 ⌘N 回到输入框。输入框为空时按 ↓ 选中第一条任务。
 - 点标题编辑清单、截止日期、备注。点左侧圆圈完成，点星号标记重要。在「已完成」里再点圆圈就能移回待办。
-- 在「今天」里添加的任务默认今天到期。逾期项会继续显示。在「重要」里录入时自动加星。
-- 点击「我的清单」旁的加号，输入名称并回车，再保存第一条任务。清单按任务归类，没有任务的清单不会保留。
+- 点击「我的清单」旁的加号，输入名称并回车，再保存第一条任务。除「收件箱」外，清单在最后一条任务被删除或移走后消失。
 - 按 ⌘F 搜索当前视图的标题、备注和清单。⌘1 到 ⌘4 切换四个视图。上下键选择任务，空格切换完成状态。
-- 删除后，在输入框外按 ⌘Z 可撤销最近一次保存的操作。退出后撤销记录清空。
+- 删除后，清空输入框后按 ⌘Z 可撤销最近一次保存的操作。退出后撤销记录清空。
 
 ### 本机、备份和同步
 

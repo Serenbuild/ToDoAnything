@@ -1,6 +1,10 @@
 #include <libproc.h>
 #include <sys/resource.h>
 #include <unistd.h>
+#include <malloc/malloc.h>
+static inline void reclaim_pages(void) {
+    malloc_zone_pressure_relief(NULL, 0);
+}
 char *todo_request(const char *path, const char *input);
 void todo_free(char *s);
 static inline unsigned long long footprint(int peak) {

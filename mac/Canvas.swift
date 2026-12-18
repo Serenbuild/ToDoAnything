@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 
 extension Board {
     func navRect(_ i:Int) -> R { R(x:12,y:62+CGFloat(i)*36,width:side-24,height:33) }
@@ -86,7 +87,8 @@ extension Board {
         if !message.isEmpty {label(message,x,h-12,11,c.coral,.medium,w-x-16)}
     }
     func centered(_ s:String,_ x:CGFloat,_ y:CGFloat,_ size:CGFloat,_ color:NSColor,_ weight:NSFont.Weight) {
-        let width=(s as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize:size,weight:weight)]).width
+        let raw=CTLineCreateWithAttributedString(NSAttributedString(string:s,attributes:[.font:boardFont(size,weight)]))
+        let width=CGFloat(CTLineGetTypographicBounds(raw,nil,nil,nil))
         label(s,x-width/2,y,size,color,weight)
     }
 }

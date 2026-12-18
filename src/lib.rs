@@ -131,13 +131,14 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
         .as_i64()
         .unwrap_or(0)
         .clamp(0, (count - 1).max(0));
+    let limit = q["limit"].as_i64().unwrap_or(24).clamp(1, 24);
     let mut stmt = db.prepare(&format!(
         "SELECT * FROM task WHERE {filter}
         ORDER BY done,CASE WHEN done=1 THEN '' ELSE coalesce(nullif(due,''),'9999-99-99') END,
-        star DESC,version DESC,id LIMIT 24 OFFSET ?4"
+        star DESC,version DESC,id LIMIT ?5 OFFSET ?4"
     ))?;
     let tasks = stmt
-        .query_map(params![day, folder, needle, offset], read_task)?
+        .query_map(params![day, folder, needle, offset, limit], read_task)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let counts = db.query_row(
         "SELECT count(*) FILTER (WHERE done=0),
@@ -159,15 +160,24 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
 pub fn request(path: &Path, q: Value) -> Result<Value> {
     let mut db = Connection::open(path)?;
     db.busy_timeout(Duration::from_secs(4))?;
-    db.execute_batch("PRAGMA cache_size=-128; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;
+    db.execute_batch("PRAGMA cache_size=-128; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;")?;
+    if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 0 {
+        db.execute_batch("BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS task(id TEXT PRIMARY KEY,title TEXT,folder TEXT,note TEXT,due TEXT,
             star INTEGER,done INTEGER,deleted INTEGER,version INTEGER,writer TEXT);
         CREATE INDEX IF NOT EXISTS recent ON task(version);
+        CREATE INDEX IF NOT EXISTS folders ON task(folder,done) WHERE deleted=0;
+        CREATE INDEX IF NOT EXISTS pending ON task(done,due,star) WHERE deleted=0;
         CREATE TABLE IF NOT EXISTS state(device TEXT PRIMARY KEY,dirty INTEGER,location TEXT);
-        INSERT INTO state SELECT lower(hex(randomblob(16))),1,'' WHERE NOT EXISTS (SELECT 1 FROM state);")?;
+        INSERT INTO state SELECT lower(hex(randomblob(16))),1,'' WHERE NOT EXISTS (SELECT 1 FROM state);
+        PRAGMA user_version=1; COMMIT;")?;
+    }
     let file = Path::new(q["path"].as_str().unwrap_or(""));
     match q["cmd"].as_str() {
-        Some("view") => view(&db, &q),
+        Some("view") => {
+            let tx = db.transaction()?;
+            view(&tx, &q)
+        }
         Some("save") => mutate(&mut db, &q),
         Some("sync") => archive::sync(&mut db, file),
         Some("export") => {

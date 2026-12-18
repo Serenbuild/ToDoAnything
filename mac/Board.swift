@@ -24,7 +24,7 @@ final class Board: NSView, NSTextFieldDelegate {
 
     func load(reset:Bool = false) {
         if reset { offset=0; selected = -1 }
-        let r = call(["cmd":"view","scope":scope,"list":list,"day":day(),"search":search,"offset":offset,"listOffset":listOffset])
+        let r = call(["cmd":"view","scope":scope,"list":list,"day":day(),"search":search,"offset":offset,"listOffset":listOffset,"limit":rows])
         if !r.str("error").isEmpty { message = r.str("error"); needsDisplay = true; return }
         count = r.num("count")
         tasks = r["tasks"] as? [Dict] ?? []
@@ -37,7 +37,7 @@ final class Board: NSView, NSTextFieldDelegate {
         if selected >= min(tasks.count,rows) {selected = -1}
         needsDisplay = true
     }
-    override func draw(_ dirtyRect:R) {paint()}
+    override func draw(_ dirtyRect:R) { autoreleasepool { paint() } }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let old=track {removeTrackingArea(old)}
@@ -57,7 +57,9 @@ final class Board: NSView, NSTextFieldDelegate {
     override func mouseExited(with event:NSEvent) { hover=P(x:-1,y:-1);needsDisplay=true }
     override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance();needsDisplay=true }
     override func setFrameSize(_ newSize:NSSize) {
+        let previousRows=rows
         super.setFrameSize(newSize)
+        if rows != previousRows && window != nil {load()}
         positionFields()
         needsDisplay=true
     }
@@ -71,6 +73,7 @@ final class Board: NSView, NSTextFieldDelegate {
             label(name,x,y,12,c.quiet,.medium)
             box(R(x:x,y:y+13,width:w-x-31,height:35),c.side,8)
         }
+        if !lists.isEmpty { label("选取清单  ⌄",w-42,148,12,c.green,.medium,120,right:true) }
         for (i,s) in ["今天","明天","清除"].enumerated() {label(s,x+97+CGFloat(i)*54,213,12,c.green,.medium)}
         label(message,x,h-83,12,c.coral,.regular,w-x-25)
         if !draft.str("id").isEmpty {label("删除任务",x,h-44,13,c.coral)}
@@ -90,7 +93,7 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     func end() {
         window?.makeFirstResponder(self)
-        for f in fields {f.removeFromSuperview()}
+        for f in fields {f.nextKeyView=nil;f.delegate=nil;f.removeFromSuperview()}
         fields.removeAll();mode="";message=""
         if !search.isEmpty {search="";load(reset:true)}
         needsDisplay=true
@@ -114,7 +117,7 @@ final class Board: NSView, NSTextFieldDelegate {
             if kind=="edit" {field.stringValue=task.str(["title","list","due","note"][i])}
             fields.append(field);addSubview(field)
         }
-        for (i,f) in fields.enumerated(){f.nextKeyView=fields[(i+1)%fields.count]}
+        if fields.count>1 { for (i,f) in fields.enumerated(){f.nextKeyView=fields[(i+1)%fields.count]} }
         positionFields()
         window?.makeFirstResponder(fields[0]);needsDisplay=true
     }
@@ -161,15 +164,21 @@ final class Board: NSView, NSTextFieldDelegate {
             for (i,k) in ["list","due","note"].enumerated() {t[k]=fields[i+1].stringValue.trimmingCharacters(in:.whitespacesAndNewlines)}
         }
         let old=t.str("id").isEmpty ? nil : original
+        if mode=="quick" {
+            if persist(t) {
+                fields[0].stringValue=""
+                if scope=="done" {scope="all"}
+                load(reset:true)
+            }
+            return
+        }
         guard persist(t,old:old) else {return}
-        let quick=mode=="quick"
         end()
         if old==nil {
             if scope=="done" {scope="all"}
-            if !t.str("list").isEmpty && !quick {scope="list";list=t.str("list")}
+            if !t.str("list").isEmpty {scope="list";list=t.str("list")}
             load(reset:true)
         }
-        if quick {start("quick")}
     }
     var original:Dict?
     func openTask(_ item:Dict) {original=item;start("edit",item)}
@@ -182,12 +191,22 @@ final class Board: NSView, NSTextFieldDelegate {
         guard mode != "edit" else {return}
         end();scope=code;list=folder;load(reset:true)
     }
+    @objc func fillList(_ item:NSMenuItem) {if mode=="edit" {fields[1].stringValue=item.title}}
     override func mouseDown(with event:NSEvent) {
         let p=convert(event.locationInWindow,from:nil)
         let x=p.x,y=p.y
         if y<26 {window?.performDrag(with:event);return}
         if mode=="edit" {
             if y<64 && x>w-70 {end()}
+            if y>133 && y<161 && x>w-140 && !lists.isEmpty {
+                let menu=NSMenu()
+                for f in lists {
+                    let item=menu.addItem(withTitle:f.str("name"),action:#selector(fillList(_:)),keyEquivalent:"")
+                    item.target=self
+                }
+                menu.popUp(positioning:nil,at:p,in:self)
+                return
+            }
             if y>196 && y<227 && x>side+119 && x<side+283 {
                 let i=Int((x-side-119)/54);fields[2].stringValue=i>=2 ? "" : day(i)
             }
@@ -258,7 +277,7 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     override func performKeyEquivalent(with event:NSEvent)->Bool {
         guard event.modifierFlags.contains(.command) else {return super.performKeyEquivalent(with:event)}
-        switch event.charactersIgnoringModifiers {
+        switch event.charactersIgnoringModifiers?.lowercased() {
         case "n":start(event.modifierFlags.contains(.shift) ? "folder":"quick")
         case "f":start("find")
         case "z" where mode=="":

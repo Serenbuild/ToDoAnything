@@ -39,11 +39,14 @@ final class App: NSObject, NSApplicationDelegate {
         board.load()
         probe("loaded")
         window.center()
+        window.animationBehavior = .none
+        reclaim_pages()
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(board)
         probe("visible")
         NSApp.activate(ignoringOtherApps:true)
         NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
+        DispatchQueue.main.async {reclaim_pages()}
         if measuring {
             DispatchQueue.main.asyncAfter(deadline:.now()+0.45){self.exercise()}
         } else if let path=UserDefaults.standard.string(forKey:"syncDirectory") {
@@ -65,16 +68,12 @@ final class App: NSObject, NSApplicationDelegate {
     func exercise(){
         let b=board!
         metric("launch")
-        if CommandLine.arguments.contains("--profile") {
-            print("profile ready")
-            fflush(stdout)
-            DispatchQueue.main.asyncAfter(deadline:.now()+8) {try? FileManager.default.removeItem(at:root);exit(0)}
-            return
-        }
         autoreleasepool {
             b.start("quick")
             b.fields[0].stringValue="整理本周会议纪要"
-            b.commit();b.end()
+            b.commit()
+            precondition(b.fields[0].stringValue.isEmpty)
+            b.end()
             precondition(b.count==1)
             b.openTask(b.tasks[0])
             b.fields[1].stringValue="工作"

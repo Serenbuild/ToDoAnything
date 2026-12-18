@@ -37,10 +37,21 @@ func line(_ pts: [P], _ color: NSColor, _ width: CGFloat = 1.6) {
     path.lineJoinStyle = .round
     path.stroke()
 }
+// The board uses a small, fixed type scale. Reuse fonts across visible rows.
+private var fontCache: [Int: NSFont] = [:]
+func boardFont(_ size:CGFloat,_ weight:NSFont.Weight)->NSFont {
+    let style = weight == .bold ? 3 : weight == .semibold ? 2 : weight == .medium ? 1 : 0
+    let key = Int(size)*4+style
+    if let font=fontCache[key] {return font}
+    let face = ["PingFangSC-Regular","PingFangSC-Medium","PingFangSC-Semibold","PingFangSC-Semibold"][style]
+    let font=NSFont(name:face,size:size) ?? NSFont.systemFont(ofSize:size,weight:weight)
+    fontCache[key]=font
+    return font
+}
 func label(_ text:String, _ x:CGFloat, _ center:CGFloat, _ size:CGFloat, _ color:NSColor,
            _ weight:NSFont.Weight = .regular, _ width:CGFloat = 999, right:Bool = false) {
     guard width > 0, !text.isEmpty, let ctx = NSGraphicsContext.current?.cgContext else { return }
-    let font = NSFont.systemFont(ofSize:size, weight:weight)
+    let font = boardFont(size,weight)
     let attrs: [NSAttributedString.Key: Any] = [.font:font, .foregroundColor:color]
     let raw = CTLineCreateWithAttributedString(NSAttributedString(string:text, attributes:attrs))
     var item = raw

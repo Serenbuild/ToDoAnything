@@ -16,8 +16,7 @@ extension Board {
     func sidebar(_ c:Ink) {
         box(R(x:0,y:0,width:side,height:h),c.side)
         box(R(x:side-1,y:0,width:1,height:h),c.rule)
-        let mark=NSBezierPath(roundedRect:R(x:23,y:37,width:32,height:32),xRadius:10,yRadius:10)
-        NSGradient(starting:c.light,ending:c.accent)?.draw(in:mark,angle:55)
+        box(R(x:23,y:37,width:32,height:32),c.accent,10)
         line([P(x:31,y:53),P(x:37,y:59),P(x:47,y:48)],c.onAccent,3)
         box(R(x:30,y:45,width:4,height:4),c.onAccent,2)
         label("todo",64,53,16,c.text,.bold)
@@ -66,9 +65,6 @@ extension Board {
     func paint() {
         let c=ink
         box(bounds,c.bg)
-        if skin == .parasol {
-            NSGradient(starting:c.bg,ending:c.secondary.withAlphaComponent(0.52))?.draw(in:bounds,angle:45)
-        }
         sidebar(c)
         if !settingsOpen && mode=="edit" {drawEditor(c);return}
         topbar(c)

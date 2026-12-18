@@ -22,22 +22,22 @@ enum Skin: String, CaseIterable {
             return Ink(bg:rgb(0xfff7fa),side:rgb(0xfffbfc),text:rgb(0x39252e),quiet:rgb(0x916d7d),
                 rule:rgb(0xe8d4dd),accent:rgb(0xd1244f),tint:rgb(0xfff0f5),sun:rgb(0xbb8955),
                 coral:rgb(0xc23e5a),hover:rgb(0xfff1f6),light:rgb(0xe16c94),success:rgb(0x21ae80),
-                onAccent:.white,soft:rgb(0xf9dce7),secondary:rgb(0xf9e6ed))
+                onAccent:.white,soft:rgb(0xf9dce7))
         case .parasol:
-            return Ink(bg:rgb(0xf8fcff),side:rgb(0xfefdf9),text:rgb(0x263039),quiet:rgb(0x4c5b66),
+            return Ink(bg:rgb(0xf2f8f9),side:rgb(0xfefdf9),text:rgb(0x263039),quiet:rgb(0x4c5b66),
                 rule:rgb(0xd6dee4),accent:rgb(0x35728e),tint:rgb(0xe5f3fa),sun:rgb(0x9d7618),
                 coral:rgb(0xb7534b),hover:rgb(0xf2f9fd),light:rgb(0x7db9d2),success:rgb(0x4f5e39),
-                onAccent:.white,soft:rgb(0xcde7f5),secondary:rgb(0xe4efdc))
+                onAccent:.white,soft:rgb(0xcde7f5))
         case .monochrome:
             return Ink(bg:rgb(0x09090b),side:rgb(0x18181b),text:rgb(0xfafafa),quiet:rgb(0xb0b0ba),
                 rule:rgb(0x3f3f46),accent:rgb(0xfafafa),tint:rgb(0x27272a),sun:rgb(0xfbbf24),
                 coral:rgb(0xfb7185),hover:rgb(0x27272a),light:rgb(0xd4d4d8),success:rgb(0x34d399),
-                onAccent:rgb(0x18181b),soft:rgb(0x3f3f46),secondary:rgb(0x27272a))
+                onAccent:rgb(0x18181b),soft:rgb(0x3f3f46))
         }
     }
 }
 struct Ink {
-    let bg,side,text,quiet,rule,accent,tint,sun,coral,hover,light,success,onAccent,soft,secondary:NSColor
+    let bg,side,text,quiet,rule,accent,tint,sun,coral,hover,light,success,onAccent,soft:NSColor
 }
 func box(_ r: R, _ color: NSColor, _ radius: CGFloat = 0, stroke: CGFloat = 0) {
     let path = NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius)

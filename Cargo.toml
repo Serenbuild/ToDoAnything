@@ -1,0 +1,22 @@
+[package]
+name = "todoanything"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+[target.'cfg(target_os = "macos")'.dependencies]
+rusqlite = "0.37"
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

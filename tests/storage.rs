@@ -1,0 +1,109 @@
+use serde_json::{json, Value};
+use std::{env, fs, path::PathBuf};
+use todoanything::request;
+
+struct Temp(PathBuf);
+impl Temp {
+    fn new(test: &str) -> Self {
+        let root = env::temp_dir().join(format!(
+            "todo-test-{test}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&root).unwrap();
+        Self(root)
+    }
+    fn call(&self, name: &str, q: Value) -> Value {
+        request(&self.0.join(name), q).unwrap()
+    }
+    fn save(&self, name: &str, t: Value) -> Value {
+        self.call(name, json!({"cmd":"save","task":t}))["task"].take()
+    }
+    fn sync(&self, name: &str) {
+        self.call(name, json!({"cmd":"sync","path":self.0}));
+    }
+    fn tasks(&self, name: &str) -> Value {
+        self.call(name, json!({"cmd":"view"}))["tasks"].take()
+    }
+}
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+#[test]
+fn offline_edits_deletes_and_stale_windows() {
+    let d = Temp::new("sync");
+    let first = d.save("a", json!({"title":"one"}));
+    d.sync("a");
+    d.sync("b");
+    d.save("b", json!({"title":"two"}));
+    let mut deleted = first.clone();
+    deleted["deleted"] = json!(true);
+    d.save("a", deleted);
+    d.sync("b");
+    d.sync("a");
+    d.sync("b");
+    d.sync("a");
+    assert_eq!(d.tasks("a"), d.tasks("b"));
+    assert_eq!(d.tasks("b").as_array().unwrap().len(), 1);
+    assert_eq!(d.tasks("b")[0]["title"], "two");
+    assert!(request(&d.0.join("a"), json!({"cmd":"save","task":first})).is_err());
+}
+#[test]
+fn simultaneous_versions_converge() {
+    let d = Temp::new("concurrent");
+    let mut item = d.save("a", json!({"title":"shared"}));
+    d.sync("a");
+    d.sync("b");
+    item["title"] = json!("A");
+    d.save("a", item.clone());
+    item["title"] = json!("B");
+    d.save("b", item);
+    d.sync("b");
+    d.sync("a");
+    d.sync("b");
+    assert_eq!(d.tasks("a"), d.tasks("b"));
+    assert_ne!(d.tasks("b")[0]["title"], "shared");
+}
+#[test]
+fn recover_or_rollback() {
+    let d = Temp::new("backup");
+    let mut t = d.save("a", json!({"title":"你好","note":"分行\n备注"}));
+    let p = d.0.join("backup.todoarchive");
+    d.call("a", json!({"cmd":"export","path":p}));
+    t["deleted"] = json!(true);
+    d.save("a", t);
+    d.call("a", json!({"cmd":"import","path":p}));
+    assert_eq!(d.tasks("a")[0]["note"], "分行\n备注");
+    let file = fs::read_to_string(&p).unwrap();
+    fs::write(&p, file.split("END ").next().unwrap()).unwrap();
+    assert!(request(&d.0.join("b"), json!({"cmd":"import","path":p})).is_err());
+    assert!(d.tasks("b").as_array().unwrap().is_empty());
+}
+#[test]
+fn date_search_and_page_bounds() {
+    let d = Temp::new("filters");
+    for i in 0..55 {
+        d.save("a", json!({"title":format!("t{i}"),"list":"项目"}));
+    }
+    d.save(
+        "a",
+        json!({"title":"计划","star":true,"due":"2028-02-29","note":"A%B"}),
+    );
+    let q = |scope: &str, search: &str, offset: usize| {
+        d.call("a",json!({"cmd":"view","scope":scope,"search":search,"offset":offset,"day":"2028-03-01","list":"项目"}))
+    };
+    assert_eq!(q("all", "", 0)["tasks"].as_array().unwrap().len(), 24);
+    assert_eq!(q("list", "", 48)["tasks"].as_array().unwrap().len(), 7);
+    assert_eq!(q("today", "%", 0)["count"], 1);
+    assert_eq!(q("star", "计划", 0)["counts"], json!([56, 1, 1, 0]));
+    assert!(request(
+        &d.0.join("a"),
+        json!({"cmd":"save","task":{"title":"a","due":"2027-02-29"}})
+    )
+    .is_err());
+}

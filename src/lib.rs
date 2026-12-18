@@ -1,0 +1,205 @@
+//! Storage and merge engine. Every command uses an independent SQLite connection.
+use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    ffi::{c_char, CStr, CString},
+    path::Path,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+mod archive;
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+#[derive(Serialize, Deserialize, Default, Debug, Clone)]
+#[serde(default)]
+struct Task {
+    id: String,
+    title: String,
+    list: String,
+    note: String,
+    due: String,
+    star: bool,
+    done: bool,
+    deleted: bool,
+    version: i64,
+    writer: String,
+}
+fn read_task(row: &Row<'_>) -> rusqlite::Result<Task> {
+    Ok(Task {
+        id: row.get(0)?,
+        title: row.get(1)?,
+        list: row.get(2)?,
+        note: row.get(3)?,
+        due: row.get(4)?,
+        star: row.get(5)?,
+        done: row.get(6)?,
+        deleted: row.get(7)?,
+        version: row.get(8)?,
+        writer: row.get(9)?,
+    })
+}
+fn valid_id(s: &str) -> bool {
+    s.len() == 32 && s.bytes().all(|x| x.is_ascii_hexdigit())
+}
+fn valid_day(s: &str) -> bool {
+    if s.is_empty() {
+        return true;
+    }
+    if s.len() != 10 || !s.is_ascii() || &s[4..5] != "-" || &s[7..8] != "-" {
+        return false;
+    }
+    let (Ok(y), Ok(m), Ok(d)) = (
+        s[..4].parse::<u32>(),
+        s[5..7].parse::<u32>(),
+        s[8..].parse::<u32>(),
+    ) else {
+        return false;
+    };
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    y >= 1000
+        && (1..=12).contains(&m)
+        && d >= 1
+        && d <= [31, 28 + leap as u32, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m as usize - 1]
+}
+fn save(db: &Connection, t: &Task) -> Result<usize> {
+    if !valid_id(&t.id)
+        || !valid_id(&t.writer)
+        || t.version <= 0
+        || t.version > 253402300799999
+        || !valid_day(&t.due)
+        || t.title.trim().is_empty()
+        || t.title.len() > 1024
+        || t.list.len() > 160
+        || t.note.len() > 16384
+    {
+        return Err("任务数据无效。请检查日期、标题、清单或备注长度。".into());
+    }
+    Ok(db.execute("INSERT INTO task VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+        ON CONFLICT(id) DO UPDATE SET title=excluded.title,folder=excluded.folder,note=excluded.note,
+        due=excluded.due,star=excluded.star,done=excluded.done,deleted=excluded.deleted,
+        version=excluded.version,writer=excluded.writer
+        WHERE (excluded.version,excluded.writer)>(task.version,task.writer)",
+        params![t.id,t.title,t.list,t.note,t.due,t.star,t.done,t.deleted,t.version,t.writer])?)
+}
+fn mutate(db: &mut Connection, q: &Value) -> Result<Value> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut t: Task = serde_json::from_value(q["task"].clone())?;
+    if t.id.is_empty() {
+        t.id = tx.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?;
+    } else {
+        let prev = tx
+            .query_row("SELECT * FROM task WHERE id=?", [&t.id], read_task)
+            .optional()?;
+        if prev
+            .as_ref()
+            .is_none_or(|p| p.version != t.version || p.writer != t.writer)
+        {
+            return Err("这条任务已更新。请重新打开后再编辑。".into());
+        }
+    }
+    t.title = t.title.trim().to_owned();
+    t.list = t.list.trim().to_owned();
+    t.writer = tx.query_row("SELECT device FROM state", [], |r| r.get(0))?;
+    let latest: i64 = tx.query_row("SELECT coalesce(max(version),0) FROM task", [], |r| {
+        r.get(0)
+    })?;
+    t.version = (SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as i64).max(latest + 1);
+    save(&tx, &t)?;
+    tx.execute("UPDATE state SET dirty=1", [])?;
+    tx.commit()?;
+    Ok(json!({"task":t}))
+}
+fn view(db: &Connection, q: &Value) -> Result<Value> {
+    let day = q["day"].as_str().unwrap_or("");
+    let needle = q["search"].as_str().unwrap_or("").trim();
+    let folder = q["list"].as_str().unwrap_or("");
+    let scope = match q["scope"].as_str().unwrap_or("all") {
+        "today" => "done=0 AND due<>'' AND due<=?1",
+        "star" => "done=0 AND star=1",
+        "done" => "done=1",
+        "list" => "done=0 AND folder=?2",
+        "all" => "done=0",
+        _ => return Err("未知视图".into()),
+    };
+    let filter=format!("deleted=0 AND {scope} AND (?3='' OR instr(lower(title||char(10)||note||char(10)||folder),lower(?3))>0)");
+    let count: i64 = db.query_row(
+        &format!("SELECT count(*) FROM task WHERE {filter}"),
+        params![day, folder, needle],
+        |r| r.get(0),
+    )?;
+    let offset = q["offset"]
+        .as_i64()
+        .unwrap_or(0)
+        .clamp(0, (count - 1).max(0));
+    let mut stmt = db.prepare(&format!(
+        "SELECT * FROM task WHERE {filter}
+        ORDER BY done,CASE WHEN done=1 THEN '' ELSE coalesce(nullif(due,''),'9999-99-99') END,
+        star DESC,version DESC,id LIMIT 24 OFFSET ?4"
+    ))?;
+    let tasks = stmt
+        .query_map(params![day, folder, needle, offset], read_task)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let counts = db.query_row(
+        "SELECT count(*) FILTER (WHERE done=0),
+        count(*) FILTER (WHERE done=0 AND due<>'' AND due<=?1),
+        count(*) FILTER (WHERE done=0 AND star),count(*) FILTER (WHERE done=1)
+        FROM task WHERE deleted=0",
+        [day],
+        |r| Ok([r.get::<_, i64>(0)?, r.get(1)?, r.get(2)?, r.get(3)?]),
+    )?;
+    let mut stmt=db.prepare("SELECT folder,count(*) FILTER (WHERE done=0) FROM task
+        WHERE deleted=0 AND folder<>'' GROUP BY folder ORDER BY folder COLLATE NOCASE,folder LIMIT 24 OFFSET ?")?;
+    let lists = stmt
+        .query_map([q["listOffset"].as_i64().unwrap_or(0).max(0)], |r| {
+            Ok(json!({"name":r.get::<_,String>(0)?,"count":r.get::<_,i64>(1)?}))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(json!({"count":count,"offset":offset,"tasks":tasks,"counts":counts,"lists":lists}))
+}
+pub fn request(path: &Path, q: Value) -> Result<Value> {
+    let mut db = Connection::open(path)?;
+    db.busy_timeout(Duration::from_secs(4))?;
+    db.execute_batch("PRAGMA cache_size=-128; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;
+        CREATE TABLE IF NOT EXISTS task(id TEXT PRIMARY KEY,title TEXT,folder TEXT,note TEXT,due TEXT,
+            star INTEGER,done INTEGER,deleted INTEGER,version INTEGER,writer TEXT);
+        CREATE INDEX IF NOT EXISTS recent ON task(version);
+        CREATE TABLE IF NOT EXISTS state(device TEXT PRIMARY KEY,dirty INTEGER,location TEXT);
+        INSERT INTO state SELECT lower(hex(randomblob(16))),1,'' WHERE NOT EXISTS (SELECT 1 FROM state);")?;
+    let file = Path::new(q["path"].as_str().unwrap_or(""));
+    match q["cmd"].as_str() {
+        Some("view") => view(&db, &q),
+        Some("save") => mutate(&mut db, &q),
+        Some("sync") => archive::sync(&mut db, file),
+        Some("export") => {
+            archive::export(&db, file, false)?;
+            Ok(json!({}))
+        }
+        Some("import") => {
+            let n = archive::import(&mut db, file, true)?;
+            Ok(json!({"changed":n}))
+        }
+        _ => Err("未知操作".into()),
+    }
+}
+/// # Safety
+/// Inputs must be live NUL-terminated UTF-8 strings for the duration of the call.
+#[no_mangle]
+pub unsafe extern "C" fn todo_request(path: *const c_char, input: *const c_char) -> *mut c_char {
+    let result = std::panic::catch_unwind(|| -> Result<Value> {
+        let p = unsafe { CStr::from_ptr(path) }.to_str()?;
+        let q = serde_json::from_slice(unsafe { CStr::from_ptr(input) }.to_bytes())?;
+        request(Path::new(p), q)
+    });
+    let v = match result {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => json!({"error":e.to_string()}),
+        Err(_) => json!({"error":"存储操作未完成"}),
+    };
+    CString::new(v.to_string()).unwrap().into_raw()
+}
+/// # Safety
+/// The argument must be an unreleased pointer returned by todo_request.
+#[no_mangle]
+pub unsafe extern "C" fn todo_free(s: *mut c_char) {
+    drop(unsafe { CString::from_raw(s) })
+}

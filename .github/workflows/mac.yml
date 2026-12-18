@@ -1,0 +1,32 @@
+name: Mac
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test storage, merge and recovery
+        run: cargo test --locked
+      - name: Build Apple Silicon preview
+        run: bash scripts/build.sh
+      - name: Exercise the release binary and record physical footprint
+        run: bash scripts/check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ToDoAnything-macOS-arm64
+          path: |
+            dist/*.dmg
+            dist/*-memory.txt
+            dist/*.png
+          if-no-files-found: warn

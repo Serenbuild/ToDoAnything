@@ -1,0 +1,106 @@
+import AppKit
+import CoreText
+
+typealias R = NSRect
+typealias P = NSPoint
+func rgb(_ c: Int) -> NSColor {
+    NSColor(srgbRed: CGFloat(c >> 16) / 255, green: CGFloat((c >> 8) & 255) / 255,
+            blue: CGFloat(c & 255) / 255, alpha: 1)
+}
+struct Ink {
+    let bg, side, text, quiet, rule, green, tint, sun, coral, hover: NSColor
+    init(dark: Bool) {
+        bg = rgb(dark ? 0x1c2023 : 0xffffff)
+        side = rgb(dark ? 0x161a1d : 0xf5f7f7)
+        text = rgb(dark ? 0xe6edeb : 0x1e3030)
+        quiet = rgb(dark ? 0x9caead : 0x6e807e)
+        rule = rgb(dark ? 0x323b3c : 0xe8eeee)
+        green = rgb(dark ? 0x78d8bb : 0x08795e)
+        tint = rgb(dark ? 0x243f38 : 0xe0f2ec)
+        sun = rgb(dark ? 0xf6bf64 : 0xd89222)
+        coral = rgb(dark ? 0xff9185 : 0xc94938)
+        hover = rgb(dark ? 0x282f33 : 0xf6f9f8)
+    }
+}
+func box(_ r: R, _ color: NSColor, _ radius: CGFloat = 0, stroke: CGFloat = 0) {
+    let path = NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius)
+    color.set()
+    if stroke > 0 { path.lineWidth = stroke; path.stroke() } else { path.fill() }
+}
+func line(_ pts: [P], _ color: NSColor, _ width: CGFloat = 1.6) {
+    let path = NSBezierPath()
+    path.move(to: pts[0])
+    for p in pts.dropFirst() { path.line(to:p) }
+    color.setStroke()
+    path.lineWidth = width
+    path.lineCapStyle = .round
+    path.lineJoinStyle = .round
+    path.stroke()
+}
+func label(_ text:String, _ x:CGFloat, _ center:CGFloat, _ size:CGFloat, _ color:NSColor,
+           _ weight:NSFont.Weight = .regular, _ width:CGFloat = 999, right:Bool = false) {
+    guard width > 0, !text.isEmpty, let ctx = NSGraphicsContext.current?.cgContext else { return }
+    let font = NSFont.systemFont(ofSize:size, weight:weight)
+    let attrs: [NSAttributedString.Key: Any] = [.font:font, .foregroundColor:color]
+    let raw = CTLineCreateWithAttributedString(NSAttributedString(string:text, attributes:attrs))
+    var item = raw
+    var w = CGFloat(CTLineGetTypographicBounds(raw,nil,nil,nil))
+    if w > width {
+        let token = CTLineCreateWithAttributedString(NSAttributedString(string:"…", attributes:attrs))
+        guard let clipped = CTLineCreateTruncatedLine(raw,Double(width),.end,token) else { return }
+        item = clipped
+        w = CGFloat(CTLineGetTypographicBounds(item,nil,nil,nil))
+    }
+    ctx.saveGState()
+    ctx.textMatrix = .identity
+    ctx.translateBy(x:right ? x-w : x, y:round(center + (font.ascender + font.descender)/2))
+    ctx.scaleBy(x:1,y:-1)
+    ctx.textPosition = .zero
+    CTLineDraw(item,ctx)
+    ctx.restoreGState()
+}
+func glyph(_ kind:String, _ x:CGFloat, _ y:CGFloat, _ color:NSColor, solid:Bool = false) {
+    func p(_ a:CGFloat,_ b:CGFloat)->P { P(x:x+a,y:y+b) }
+    func ring(_ r:CGFloat, _ fill:Bool = false) {
+        let path = NSBezierPath(ovalIn:R(x:x-r,y:y-r,width:r*2,height:r*2))
+        color.set(); path.lineWidth = 1.5
+        if fill {path.fill()} else {path.stroke()}
+    }
+    switch kind {
+    case "today":
+        ring(4)
+        for i in 0..<8 {
+            let a = CGFloat(i) * .pi / 4
+            line([p(7*cos(a),7*sin(a)),p(9*cos(a),9*sin(a))],color,1.4)
+        }
+    case "star":
+        let path = NSBezierPath()
+        for i in 0..<10 {
+            let a = CGFloat(i) * .pi / 5 - .pi/2
+            let r: CGFloat = i%2 == 0 ? 8.7 : 4.45
+            let point = p(r*cos(a),r*sin(a))
+            if i==0 {path.move(to:point)} else {path.line(to:point)}
+        }
+        path.close(); path.lineJoinStyle = .round; path.lineWidth = 1.35
+        color.set(); if solid {path.fill()}; path.stroke()
+    case "done","circle":
+        ring(8,solid)
+        if kind=="done" {line([p(-3.8,0),p(-1,3),p(4,-3)],solid ? .white : color,1.7)}
+    case "all":
+        for i:CGFloat in [-5,0,5] {
+            line([p(-3,i),p(7,i)],color,1.6);line([p(-8,i),p(-7,i)],color,2.3)
+        }
+    case "search":
+        ring(5.7);line([p(4,4),p(9,9)],color,1.8)
+    case "plus":
+        line([p(-6,0),p(6,0)],color);line([p(0,-6),p(0,6)],color)
+    case "close":
+        line([p(-4,-4),p(4,4)],color);line([p(4,-4),p(-4,4)],color)
+    case "more":
+        for dx:CGFloat in [-5,0,5] { box(R(x:x+dx-1.5,y:y-1.5,width:3,height:3),color,1.5) }
+    case "sync":
+        line([p(-7,2),p(-3,6),p(6,-4)],color,1.8)
+        line([p(-7,-2),p(-3,-6),p(2,-6)],color,1.6)
+    default: ring(3.6,true)
+    }
+}

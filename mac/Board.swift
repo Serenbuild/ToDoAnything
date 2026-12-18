@@ -14,7 +14,8 @@ final class Board: NSView, NSTextFieldDelegate {
     var track: NSTrackingArea?
     var fields = [NSTextField]()
     var mode = "", message = ""
-    var quickDraft = ""
+    var quickTarget:String?
+    private lazy var quickField=NSTextField(frame:.zero)
     var inboxCount=0, colorRow=0
     var colorList:String?
     var listColors:[String:Int] = measuring ? [:] : (UserDefaults.standard.dictionary(forKey:"listColors") as? [String:Int] ?? [:])
@@ -111,7 +112,6 @@ final class Board: NSView, NSTextFieldDelegate {
     private func clearFields() {
         colorList=nil
         window?.makeFirstResponder(self)
-        if mode=="quick",let f=fields.first {quickDraft=f.stringValue}
         for f in fields {f.nextKeyView=nil;f.delegate=nil;f.removeFromSuperview()}
         fields.removeAll();mode="";message=""
         if !search.isEmpty {search="";load(reset:true)}
@@ -120,6 +120,7 @@ final class Board: NSView, NSTextFieldDelegate {
     func start(_ kind:String,_ task:Dict = [:]) {
         if mode=="edit" {return}
         if kind=="quick" && mode=="quick" {
+            selected = -1;needsDisplay=true
             window?.makeFirstResponder(fields.first)
             return
         }
@@ -129,7 +130,7 @@ final class Board: NSView, NSTextFieldDelegate {
         let hints = kind=="edit" ? ["要做什么？","输入清单名称","YYYY-MM-DD","添加备注"] :
             [kind=="find" ? "搜索当前视图" : kind=="folder" ? "新清单名称" : "添加任务，按回车创建"]
         for (i,hint) in hints.enumerated() {
-            let field=NSTextField(frame:.zero)
+            let field=kind=="quick" ? quickField:NSTextField(frame:.zero)
             field.placeholderString=hint
             field.isBordered=false;field.drawsBackground=false
             field.focusRingType = .none
@@ -138,7 +139,7 @@ final class Board: NSView, NSTextFieldDelegate {
             field.usesSingleLineMode=true
             field.lineBreakMode = .byTruncatingTail
             field.delegate=self
-            if kind=="quick" {field.stringValue=quickDraft}
+            if kind=="quick" {styleQuickField()}
             if kind=="edit" {
                 let value=task.str(["title","list","due","note"][i])
                 field.stringValue=i==1 ? listName(value) : value
@@ -149,7 +150,15 @@ final class Board: NSView, NSTextFieldDelegate {
         positionFields()
         window?.makeFirstResponder(fields[0]);needsDisplay=true
     }
+    func styleQuickField() {
+        quickField.placeholderAttributedString=NSAttributedString(string:"添加任务，按回车创建",
+            attributes:[.foregroundColor:ink.quiet,.font:boardFont(13,.regular)])
+    }
+    func controlTextDidBeginEditing(_ obj:Notification) {
+        if colorList != nil {colorList=nil;needsDisplay=true}
+    }
     func controlTextDidChange(_ obj:Notification) {
+        if mode=="quick" && !message.isEmpty {message="";needsDisplay=true}
         if mode=="find" { search=fields[0].stringValue; load(reset:true) }
     }
     func control(_ control:NSControl,textView:NSTextView,doCommandBy selector:Selector)->Bool {
@@ -211,7 +220,6 @@ final class Board: NSView, NSTextFieldDelegate {
         let old=t.str("id").isEmpty ? nil : original
         if mode=="quick" {
             if persist(t,quick:true) {
-                quickDraft=""
                 fields[0].stringValue=""
                 if let editor=fields[0].currentEditor() {editor.string=""}
                 else {window?.makeFirstResponder(fields[0])}
@@ -238,19 +246,30 @@ final class Board: NSView, NSTextFieldDelegate {
     func choose(_ code:String,_ folder:String="") {
         guard mode != "edit" else {return}
         if mode != "quick" {end()}
-        scope=code;list=folder;message=""
+        scope=code;list=folder;quickTarget=nil;message=""
         window?.makeFirstResponder(fields.first)
         load(reset:true)
     }
     @objc func fillList(_ item:NSMenuItem) {
         if mode=="edit" {fields[1].stringValue=item.title}
-        else if mode=="quick" {choose("list",item.title)}
+        else if mode=="quick" {
+            if scope=="list" {choose("list",item.title)}
+            else {
+                quickTarget=item.title
+                window?.makeFirstResponder(quickField)
+                needsDisplay=true
+            }
+        }
     }
     func listMenu(_ p:P) {
+        let response=call(["cmd":"listNames"])
+        guard let names=response["names"] as? [String] else {message=response.str("error");needsDisplay=true;return}
         let menu=NSMenu()
-        for f in [["name":inboxName] as Dict] + lists {
-            let item=menu.addItem(withTitle:f.str("name"),action:#selector(fillList(_:)),keyEquivalent:"")
+        let current=mode=="edit" ? listName(fields[1].stringValue) : targetName
+        for name in [inboxName] + names {
+            let item=menu.addItem(withTitle:name,action:#selector(fillList(_:)),keyEquivalent:"")
             item.target=self
+            if name==current {item.state = .on}
         }
         menu.popUp(positioning:nil,at:p,in:self)
     }

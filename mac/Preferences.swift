@@ -61,6 +61,7 @@ extension Board {
         ink=value.palette
         window?.appearance=NSAppearance(named:value == .monochrome ? .darkAqua:.aqua)
         for field in fields {field.textColor=ink.text}
+        if mode=="quick" {styleQuickField()}
         if !measuring {UserDefaults.standard.set(value.rawValue,forKey:"skin")}
         needsDisplay=true
     }

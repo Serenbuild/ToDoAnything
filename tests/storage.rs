@@ -133,3 +133,18 @@ fn inbox_groups_legacy_tasks_without_changing_sync_history() {
         assert_eq!(search["inbox"], 2);
     }
 }
+
+#[test]
+fn menu_includes_lists_beyond_sidebar_page() {
+    let d = Temp::new("menu");
+    for i in 0..30 {
+        d.save("a", json!({"title":"task","list":format!("f{i:02}")}));
+    }
+    d.save("a", json!({"title":"legacy"}));
+    d.save("a", json!({"title":"named","list":"收件箱"}));
+    d.save("a", json!({"title":"again","list":"f01"}));
+    d.save("a", json!({"title":"gone","list":"gone","deleted":true}));
+    let names = d.call("a", json!({"cmd":"listNames"}));
+    assert_eq!(names["names"].as_array().unwrap().len(), 30);
+    assert_eq!(names["names"][29], "f29");
+}

@@ -19,7 +19,7 @@ enum TagColor:Int, CaseIterable {
 }
 
 extension Board {
-    var targetName:String {scope=="list" ? list : inboxName}
+    var targetName:String {scope=="list" ? list : (quickTarget ?? inboxName)}
     var sidebarLists:[Dict] {
         [["name":inboxName,"count":inboxCount]] + Array(lists.prefix(folderRows))
     }
@@ -43,7 +43,7 @@ extension Board {
     func dismissColors() {
         guard colorList != nil else {return}
         colorList=nil
-        if !settingsOpen,let field=fields.first {window?.makeFirstResponder(field)}
+        if !settingsOpen,let field=fields.first,field.currentEditor()==nil {window?.makeFirstResponder(field)}
         needsDisplay=true
     }
     var paletteRect:R {

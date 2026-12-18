@@ -186,6 +186,18 @@ pub fn request(path: &Path, q: Value) -> Result<Value> {
             let tx = db.transaction()?;
             view(&tx, &q)
         }
+        // Fetch names only when the destination menu opens, independently of sidebar paging.
+        Some("listNames") => {
+            let mut stmt = db.prepare(
+                "SELECT DISTINCT folder FROM task
+                 WHERE deleted=0 AND folder NOT IN ('','收件箱')
+                 ORDER BY folder COLLATE NOCASE,folder",
+            )?;
+            let names = stmt
+                .query_map([], |row| row.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(json!({"names":names}))
+        }
         Some("save") => mutate(&mut db, &q),
         Some("sync") => archive::sync(&mut db, file),
         Some("export") => {

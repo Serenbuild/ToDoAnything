@@ -22,8 +22,9 @@ ditto build/ToDoAnything.app "$installed"
 plutil -replace CFBundleShortVersionString -string 0.3.1 "$installed/Contents/Info.plist"
 plutil -replace CFBundleVersion -string 4 "$installed/Contents/Info.plist"
 codesign --force --sign - "$installed"
-xcrun swiftc -swift-version 5 -import-objc-header mac/Bridge.h mac/UpdateEngine.swift mac/UpdateInstall.swift tests/update/main.swift -o build/test-updates
-build/test-updates "dist/ToDoAnything-0.4.0-preview-$(uname -m).dmg"
+xcrun swiftc -D UPDATE_TESTS -swift-version 5 -import-objc-header mac/Bridge.h mac/UpdateEngine.swift mac/UpdateInstall.swift tests/update/main.swift -o build/test-updates
+version=$(plutil -extract CFBundleShortVersionString raw mac/Info.plist)
+build/test-updates "dist/ToDoAnything-$version-preview-$(uname -m).dmg"
 
 if [[ "${STRICT_MEMORY:-0}" == 1 ]]; then
   awk '/peak_bytes/ {split($3,p,"="); if(p[2]>10000000) exit 1}' dist/ToDoAnything-memory.txt

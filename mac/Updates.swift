@@ -93,7 +93,7 @@ final class Updates {
         NSWorkspace.shared.openApplication(at:prepared.installed,configuration:options) {app,error in
             DispatchQueue.main.async {
                 board.window?.standardWindowButton(.closeButton)?.isEnabled=true
-                guard error==nil,let app=app,app.processIdentifier != getpid() else {
+                guard error==nil,let app=app,!app.isTerminated,app.processIdentifier != getpid() else {
                     do {try prepared.rollback();self.phase = .failed("新版无法启动，已恢复原版本。")}
                     catch {self.phase = .failed(error.localizedDescription)}
                     return
@@ -121,7 +121,8 @@ final class Updates {
         case .current:return ("已是最新版本","没有发现更高的可用版本。","重新检查")
         case .available(let a):
             let size=String(format:"%.1f",Double(a.size)/1000000)
-            return ("发现新版本 \(a.version)","Apple Silicon  ·  \(size) MB  ·  下载后先校验，再确认重启。","下载更新")
+            let kind=a.preview ? "发现预览版" : "发现新版本"
+            return ("\(kind) \(a.version)","Apple Silicon  ·  \(size) MB  ·  下载后先校验，再确认重启。","下载更新")
         case .working(let label):return (label,"可以返回继续使用，完成后再来安装。","取消")
         case .ready(let item):return ("版本 \(item.version) 已就绪","校验已通过。重启后保留本机任务和偏好设置。","安装并重启")
         case .installing:return ("正在启动新版…","请保持应用打开。","正在安装")

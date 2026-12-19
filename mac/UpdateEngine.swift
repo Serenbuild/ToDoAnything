@@ -22,7 +22,7 @@ struct AppVersion:Comparable,CustomStringConvertible {
 }
 
 struct UpdateAsset {
-    let version:AppVersion, id:Int, size:Int, digest:String
+    let version:AppVersion, id:Int, size:Int, digest:String, preview:Bool
     static let maxBytes=64*1024*1024
     static func checksum(_ text:String)->String? {
         let clean=text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
@@ -49,7 +49,8 @@ struct UpdateAsset {
                   let hash=file.digest,hash.hasPrefix("sha256:"),
                   let digest=checksum(String(hash.dropFirst(7))) else {continue}
             if best==nil || best!.version<v {
-                best=UpdateAsset(version:v,id:file.id,size:file.size,digest:digest)
+                best=UpdateAsset(version:v,id:file.id,size:file.size,digest:digest,
+                    preview:release.prerelease || release.tag_name.hasSuffix("-preview") || file.name.hasSuffix("-preview-arm64.dmg"))
             }
         }
         if newer && best==nil {throw UpdateIssue("新版缺少可校验的 Apple Silicon 安装包。")}
@@ -110,11 +111,19 @@ final class UpdateJob {
         guard !aborted,p.terminationStatus==0 else {throw UpdateIssue(failure)}
         return p.terminationStatus
     }
+    #if UPDATE_TESTS
+    var response:((String,String,URL)throws->Void)?
+    #endif
     func fetch(asset:UpdateAsset?,to url:URL)throws {
         let base="repos/Serenbuild/ToDoAnything/releases"
         let route=asset.map{"\(base)/assets/\($0.id)"} ?? "\(base)?per_page=30"
         let accept=asset==nil ? "application/vnd.github+json":"application/octet-stream"
         let limit=asset?.size ?? 4*1024*1024
+        try check()
+        #if UPDATE_TESTS
+        guard let response=response else {fatalError("Missing GitHub fixture")}
+        try response(route,accept,url)
+        #else
         let failure="无法访问发布页。请检查网络或 GitHub CLI 的仓库访问权限。"
         let cli=["/opt/homebrew/bin/gh","/usr/local/bin/gh"].first(where:{fm.isExecutableFile(atPath:$0)})
         if let gh=cli {
@@ -124,6 +133,8 @@ final class UpdateJob {
                 "--proto-redir","=https","--max-redirs","4","--max-time","75","--max-filesize",String(limit),
                 "-H","Accept: "+accept,"https://api.github.com/"+route],to:url,limit:limit,failure:failure)
         }
+        #endif
+        try check()
         let size=try length(url)
         guard size>0,size<=limit,asset==nil || size==limit else {throw UpdateIssue("下载不完整，请重试。")}
     }

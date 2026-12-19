@@ -1,4 +1,5 @@
 import AppKit
+import Security
 
 struct UpdateBundle {
     let version:AppVersion
@@ -29,15 +30,27 @@ struct UpdateBundle {
 final class PreparedUpdate {
     let installed:URL, candidate:URL, version:AppVersion
     private let oldBuild:Int
+    private let executableDigest:String
     private var swapped=false
     private var preserve=false
-    init(installed:URL,candidate:URL,version:AppVersion,oldBuild:Int) {
+    init(installed:URL,candidate:URL,version:AppVersion,oldBuild:Int,executableDigest:String) {
+        self.executableDigest=executableDigest
         self.installed=installed;self.candidate=candidate;self.version=version;self.oldBuild=oldBuild
     }
     deinit {
         if !preserve && !swapped {try? FileManager.default.removeItem(at:candidate.deletingLastPathComponent())}
     }
     func exchange()throws {
+        // A prepared update can sit on disk until the user comes back. Recheck the
+        // executable (including its embedded signature) and the resources it seals.
+        var code:SecStaticCode?
+        let flags=SecCSFlags(rawValue:0)
+        let binary=candidate.appendingPathComponent("Contents/MacOS/ToDoAnything")
+        guard (try? UpdateJob().digest(binary))==executableDigest,
+              SecStaticCodeCreateWithPath(candidate as CFURL,flags,&code)==errSecSuccess,
+              let code=code,SecStaticCodeCheckValidity(code,flags,nil)==errSecSuccess else {
+            throw UpdateIssue("待安装应用已发生变化，请重新获取更新。")
+        }
         guard !swapped,try UpdateBundle(installed).build==oldBuild,
               try UpdateBundle(candidate).version==version,
               exchange_apps(installed.path,candidate.path)==0 else {
@@ -113,7 +126,9 @@ extension UpdateJob {
             try run("/usr/bin/codesign",["--verify","--strict","--deep","--arch","arm64",candidate.path],
                     failure:"应用签名或架构校验失败，已停止更新。")
             try check()
-            return PreparedUpdate(installed:installed,candidate:candidate,version:next.version,oldBuild:previous.build)
+            let digest=try digest(candidate.appendingPathComponent("Contents/MacOS/ToDoAnything"))
+            return PreparedUpdate(installed:installed,candidate:candidate,version:next.version,
+                                  oldBuild:previous.build,executableDigest:digest)
         } catch {
             try? fm.removeItem(at:stage)
             throw error

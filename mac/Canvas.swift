@@ -55,7 +55,7 @@ extension Board {
         let x=side+30
         label(settingsOpen ? "偏好":"工作区",x,40,12,c.quiet,.medium)
         label("›",x+48,40,16,c.quiet)
-        label(settingsOpen ? "设置":heading,x+66,40,12,c.text,.medium,w-x-310)
+        label(updateOpen ? "应用更新" : (settingsOpen ? "设置":heading),x+66,40,12,c.text,.medium,w-x-310)
         box(R(x:side,y:61,width:w-side,height:1),c.rule)
         if !settingsOpen {
             let left=w-123-measure(mirror.status,11,.medium)

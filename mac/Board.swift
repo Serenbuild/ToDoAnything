@@ -15,7 +15,9 @@ final class Board: NSView, NSTextFieldDelegate {
     var fields = [NSTextField]()
     var mode = "", message = ""
     var quickTarget:String?
-    private lazy var quickField=NSTextField(frame:.zero)
+    lazy var updates=Updates(self)
+    var updateOpen=false
+    lazy var quickField=NSTextField(frame:.zero)
     var inboxCount=0, colorRow=0
     var colorList:String?
     var listColors:[String:Int] = measuring ? [:] : (UserDefaults.standard.dictionary(forKey:"listColors") as? [String:Int] ?? [:])
@@ -387,6 +389,10 @@ final class Board: NSView, NSTextFieldDelegate {
     override func keyDown(with event:NSEvent) {
         if colorList != nil {dismissColors();return}
         if settingsOpen {
+            if updateOpen {
+                if event.keyCode==53 && !updates.installing {updateOpen=false;needsDisplay=true}
+                return
+            }
             if [53,36].contains(event.keyCode) {leaveSettings()}
             return
         }

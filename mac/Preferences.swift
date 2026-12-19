@@ -77,6 +77,8 @@ extension Board {
         needsDisplay=true
     }
     func leaveSettings() {
+        if updateOpen && updates.installing {return}
+        updateOpen=false
         settingsOpen=false
         fields.forEach {$0.isHidden=false}
         if let i=focusIndex,fields.indices.contains(i){window?.makeFirstResponder(fields[i])}
@@ -84,6 +86,8 @@ extension Board {
         needsDisplay=true
     }
     func settingsClick(_ p:P) {
+        if updateOpen {updateClick(p);return}
+        if upgradeRow.contains(p) {updateOpen=true;needsDisplay=true;return}
         if backRect.contains(p) || settingsRect.contains(p) {leaveSettings();return}
         for (i,item) in Skin.allCases.enumerated() where themeRect(i).contains(p) {
             useSkin(item);return
@@ -102,6 +106,7 @@ extension Board {
         }
     }
     func paintPreferences(_ c:Ink) {
+        if updateOpen {paintUpdates(c);return}
         let x=side+30
         pageTitle("设置",x,94,c)
         box(backRect,c.accent,9)
@@ -149,6 +154,7 @@ extension Board {
             label(value.title,r.minX+13,r.minY+47,14,c.text,.semibold)
             label(value.detail,r.minX+13,r.minY+68,11,c.quiet)
         }
-        if soundError {label("声音未能加载，请检查应用资源。",x,465,12,c.coral)}
+        paintUpdateRow(c)
+        if soundError {label("声音未能加载，请检查应用资源。",x+108,325,11,c.coral)}
     }
 }

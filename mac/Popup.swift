@@ -126,6 +126,7 @@ extension Board {
     }
     func menuAt(_ p:P) {
         var actions=[Choice("设置","settings","⌘ ,"){$0.showSettings()},
+                     Choice("检查更新","sync"){$0.checkUpdates()},
                      Choice("新建任务","plus"){$0.detail()},
                      Choice("新建清单","folder","⇧⌘N"){$0.folderAction()}]
         if undoTask != nil {actions.append(Choice("撤销上一步","undo","⌘ Z"){$0.undoLast()})}

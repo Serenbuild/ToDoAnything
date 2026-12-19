@@ -1,4 +1,8 @@
 #include <libproc.h>
+#include <stdio.h>
+static inline int exchange_apps(const char *a, const char *b) {
+    return renamex_np(a,b,RENAME_SWAP);
+}
 #include <sys/resource.h>
 #include <unistd.h>
 #include <malloc/malloc.h>

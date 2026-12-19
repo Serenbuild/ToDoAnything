@@ -19,6 +19,7 @@ final class App: NSObject, NSApplicationDelegate {
         let app=NSMenu()
         let settings=app.addItem(withTitle:"设置…",action:#selector(App.preferences),keyEquivalent:",")
         settings.target=self
+        app.addItem(withTitle:"检查更新…",action:#selector(App.upgrade),keyEquivalent:"").target=self
         app.addItem(.separator())
         app.addItem(withTitle:"隐藏 ToDoAnything",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
         app.addItem(withTitle:"退出 ToDoAnything",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
@@ -61,6 +62,14 @@ final class App: NSObject, NSApplicationDelegate {
         } else if let path=UserDefaults.standard.string(forKey:"syncDirectory") {
             board.mirror.connect(URL(fileURLWithPath:path))
         }
+    }
+    @objc func upgrade(){board.checkUpdates()}
+    func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+        if board?.updateOpen==true && board.updates.installing {return .terminateCancel}
+        return .terminateNow
+    }
+    func applicationWillTerminate(_ notification:Notification){
+        board?.updates.cancel()
     }
     @objc func preferences(){board.showSettings()}
     @objc func dayChanged(){board.load()}
@@ -222,6 +231,11 @@ final class App: NSObject, NSApplicationDelegate {
             }
             b.useSkin(.pine);b.openColors(1);capture("Colors");b.dismissColors()
             b.showSettings();capture("Settings")
+            b.settingsClick(P(x:b.upgradeRow.midX,y:b.upgradeRow.midY))
+            precondition(b.updateOpen)
+            capture("Updates")
+            b.updateClick(P(x:b.backRect.midX,y:b.backRect.midY))
+            precondition(!b.updateOpen)
             b.leaveSettings();b.openTask(b.tasks[0]);capture("Editor");b.end()
         } else {
             b.start("quick")
@@ -229,6 +243,12 @@ final class App: NSObject, NSApplicationDelegate {
             b.start("find");b.end()
             precondition(b.fields[0].stringValue=="草稿")
             b.showSettings()
+            precondition(b.hasUpdateDraft)
+            b.settingsClick(P(x:b.upgradeRow.midX,y:b.upgradeRow.midY))
+            precondition(b.updateOpen)
+            b.displayIfNeeded()
+            b.updateClick(P(x:b.backRect.midX,y:b.backRect.midY))
+            precondition(!b.updateOpen && b.settingsOpen)
             for (i,skin) in Skin.allCases.enumerated() {
                 let r=b.themeRect(i)
                 b.settingsClick(P(x:r.midX,y:r.midY))

@@ -48,7 +48,7 @@ final class Mirror {
     private(set) var folder: URL?
     private var watcher: DispatchSourceFileSystemObject?
     private var pending: DispatchWorkItem?
-    private var busy = false
+    private(set) var busy = false
     private var again = false
     var status = "仅此 Mac"
     var changed: (() -> Void)?

@@ -1,7 +1,7 @@
 <h1 align="center">ToDoAnything</h1>
 
 <p align="center">
-  <img alt="v0.3.0 preview" src="https://img.shields.io/badge/version-0.3.0_preview-d1244f?style=flat">
+  <img alt="v0.3.1 preview" src="https://img.shields.io/badge/version-0.3.1_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -53,7 +53,11 @@
 - 点标题编辑清单、截止日期、备注。点左侧圆圈完成，点星号标记重要。在「已完成」里再点圆圈就能移回待办。
 - 点击「我的清单」旁的加号，输入名称并回车，再保存第一条任务。除「收件箱」外，清单在最后一条任务被删除或移走后消失。
 - 按 ⌘F 搜索当前视图的标题、备注和清单。⌘1 到 ⌘4 切换四个视图。上下键选择任务，空格切换完成状态。
-- 删除后，清空输入框后按 ⌘Z 可撤销最近一次保存的操作。退出后撤销记录清空。
+- 右键或按住 Control 点任务，可置顶、切换完成状态、标记重要、编辑或删除。置顶优先于截止日期和星标排序。置顶随备份和文件夹同步保留。
+- 删除提示在内容区下方停留 3.5 秒。点击「撤销」恢复。提示消失后，在下一次修改或退出前仍可从右上角菜单撤销，或在快速录入框为空时按 ⌘Z。
+- 右上角菜单、任务菜单和清单选择器跟随皮肤。使用上下键选择，按回车执行或按 Esc 关闭。文件和文件夹选择仍由 macOS 处理。
+
+[任务右键菜单](docs/images/task-menu.png) · [右上角菜单](docs/images/more-menu.png) · [删除与撤销](docs/images/deleted.png)
 
 ### 本机、备份和同步
 
@@ -67,4 +71,4 @@
 
 - 这是临时签名的 Mac 预览包，未做 Apple 公证。支持本应用的备份格式，尚不包含微软账号连接或 Microsoft To Do 导入。
 - 已用两个独立数据库模拟离线合并。真实 iCloud 网络延迟、冲突副本和两台 Mac 的联调还需验证。
-- 10 MB 是待验收的进程峰值目标，当前预览版超出。运行 `STRICT_MEMORY=1 bash scripts/check.sh` 可在超出 10,000,000 字节时返回失败。报告使用 macOS 的进程生命周期物理内存峰值，覆盖启动、编辑、切换皮肤、试听提示音、256 条模拟任务的滚动搜索和文件夹合并，不包含真实 iCloud 传输和系统文件选择面板。
+- 10 MB 是待验收的进程峰值目标，当前预览版超出。运行 `STRICT_MEMORY=1 bash scripts/check.sh` 可在超出 10,000,000 字节时返回失败。报告使用 macOS 的进程生命周期物理内存峰值，覆盖启动、编辑、切换皮肤、试听提示音、任务菜单、删除与撤销、256 条模拟任务的滚动搜索和文件夹合并。另在独立进程中用 512 条各含 15,000 字节备注的任务测试深度滚动和全文编辑。两组测试分别取峰值，不含截图、真实 iCloud 传输和系统文件选择面板。

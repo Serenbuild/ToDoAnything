@@ -35,7 +35,7 @@ final class Board: NSView, NSTextFieldDelegate {
 
     func load(reset:Bool = false) {
         if reset { offset=0; selected = -1 }
-        let r = call(["cmd":"view","scope":scope,"list":list,"day":day(),"search":search,"offset":offset,"listOffset":listOffset,"limit":rows])
+        let r = call(["cmd":"view","preview":true,"scope":scope,"list":list,"day":day(),"search":search,"offset":offset,"listOffset":listOffset,"limit":rows])
         if !r.str("error").isEmpty { message = r.str("error"); needsDisplay = true; return }
         count = r.num("count")
         inboxCount = r.num("inbox")
@@ -240,11 +240,23 @@ final class Board: NSView, NSTextFieldDelegate {
         }
     }
     var original:Dict?
-    func openTask(_ item:Dict) {original=item;start("edit",item)}
-    func toggle(_ key:String,_ t:Dict) {
+    func fullTask(_ item:Dict)->Dict? {
+        guard item.flag("preview") else {return item}
+        let response=call(["cmd":"fullTask","id":item.str("id"),"writer":item.str("writer"),"version":item.num("version")])
+        guard let full=response["task"] as? Dict else {
+            message=response.str("error");load();return nil
+        }
+        return full
+    }
+    func openTask(_ item:Dict) {
+        guard let full=fullTask(item) else {return}
+        original=full;start("edit",full)
+    }
+    func toggle(_ key:String,_ row:Dict) {
+        guard let t=fullTask(row) else {return}
         var item=t;item[key] = !t.flag(key)
         guard persist(item,old:t) else {return}
-        if key=="pinned" && item.flag(key) {load(reset:true)}
+        if key=="pinned" && item.flag(key) && offset>0 {load(reset:true)}
         if key=="done" && item.flag("done") {feedback.play(feedback.selection)}
         if key=="deleted" {
             if mode=="edit" {end()}

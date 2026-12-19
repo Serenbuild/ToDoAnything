@@ -33,10 +33,12 @@ final class App: NSObject, NSApplicationDelegate {
         window.title="ToDoAnything"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent=true
+        window.isOpaque=true
         window.isReleasedWhenClosed=false
         window.isRestorable=false
         probe("window")
         board=Board(frame:rect)
+        board.layerContentsRedrawPolicy = .onSetNeedsDisplay
         window.contentView=board
         board.useSkin(measuring ? .rose : Skin(rawValue:UserDefaults.standard.string(forKey:"skin") ?? "") ?? .rose)
         board.mirror.changed = { [weak self] in self?.board.load() }
@@ -64,7 +66,10 @@ final class App: NSObject, NSApplicationDelegate {
         board.load()
         board.mirror.schedule()
     }
-    func applicationDidResignActive(_ notification:Notification) {board?.popup?.close()}
+    func applicationDidResignActive(_ notification:Notification) {
+        board?.popup?.close()
+        reclaim_pages()
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
     func metric(_ stage:String) {
         window.displayIfNeeded()

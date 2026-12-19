@@ -73,9 +73,9 @@ extension Board {
         if !settingsOpen && mode=="edit" {drawEditor(c);return}
         topbar(c)
         if settingsOpen {paintPreferences(c);return}
-        let x=side+30, date=day()
+        let x=side+30, today=localDay(), date=today.stamp
         pageTitle(heading,x,94,c)
-        let weekday = ["日","一","二","三","四","五","六"][Calendar.current.component(.weekday,from:Date())-1]
+        let weekday = ["日","一","二","三","四","五","六"][today.weekday]
         let caption=scope=="today" ? "含逾期 · \(count) 项" : "\(count) 项"
         label("\(date.dropFirst(5).replacingOccurrences(of:"-",with:" / "))  周\(weekday)    ·    \(caption)",w-30,96,12,c.quiet,.medium,172,right:true)
         let bar=entryRect, y=bar.midY

@@ -184,3 +184,18 @@ fn pin_migrates_sorts_syncs_and_survives_backup() {
     assert_eq!(d.tasks("a")[0]["title"], "due");
     assert_eq!(d.tasks("a")[1]["pinned"], false);
 }
+
+#[test]
+fn previews_never_replace_complete_notes() {
+    let d = Temp::new("previews");
+    let a = d.save("a", json!({"title":"t","note":"松".repeat(5000)+"tail"}));
+    let page = d.call("a", json!({"cmd":"view","preview":true,"search":"tail"}));
+    let short = &page["tasks"][0];
+    assert_eq!(short["preview"], true);
+    assert_eq!(short["note"], "松".repeat(128));
+    assert!(request(&d.0.join("a"), json!({"cmd":"save","task":short})).is_err());
+    let load = json!({"cmd":"fullTask","id":a["id"],"writer":a["writer"],"version":a["version"]});
+    assert_eq!(d.call("a", load.clone())["task"], a);
+    d.save("a", a);
+    assert!(request(&d.0.join("a"), load).is_err());
+}

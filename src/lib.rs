@@ -94,6 +94,9 @@ fn save(db: &Connection, t: &Task) -> Result<usize> {
 }
 fn mutate(db: &mut Connection, q: &Value) -> Result<Value> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if q["task"]["preview"] == true {
+        return Err("请重新打开任务以加载完整备注。".into());
+    }
     let mut t: Task = serde_json::from_value(q["task"].clone())?;
     if t.id.is_empty() {
         t.id = tx.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?;
@@ -144,14 +147,31 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
         .unwrap_or(0)
         .clamp(0, (count - 1).max(0));
     let limit = q["limit"].as_i64().unwrap_or(24).clamp(1, 24);
+    // Sort and skip only keys, never whole notes. Materialize the visible page last.
+    let order = "pinned DESC,done,CASE WHEN done=1 THEN '' ELSE coalesce(nullif(due,''),'9999-99-99') END,
+                 star DESC,version DESC,id";
+    let columns = if q["preview"] == true {
+        "id,title,folder,CASE WHEN length(CAST(note AS BLOB))>512 THEN substr(note,1,128) ELSE note END,
+         due,star,done,deleted,version,writer,pinned,length(CAST(note AS BLOB))>512"
+    } else {
+        "*,0"
+    };
     let mut stmt = db.prepare(&format!(
-        "SELECT * FROM task_view WHERE {filter}
-        ORDER BY pinned DESC,done,CASE WHEN done=1 THEN '' ELSE coalesce(nullif(due,''),'9999-99-99') END,
-        star DESC,version DESC,id LIMIT ?5 OFFSET ?4"
+        "SELECT {columns} FROM task_view WHERE id IN
+         (SELECT id FROM task_view WHERE {filter} ORDER BY {order} LIMIT ?5 OFFSET ?4)
+         ORDER BY {order}"
     ))?;
-    let tasks = stmt
-        .query_map(params![day, folder, needle, offset, limit], read_task)?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut tasks = Vec::with_capacity(limit as usize);
+    let mut page = stmt.query(params![day, folder, needle, offset, limit])?;
+    while let Some(row) = page.next()? {
+        let mut task = serde_json::to_value(read_task(row)?)?;
+        if row.get::<_, bool>(11)? {
+            task["preview"] = Value::Bool(true);
+        }
+        tasks.push(task);
+    }
+    drop(page);
+    drop(stmt);
     let counts = db.query_row(
         "SELECT count(*) FILTER (WHERE done=0),
         count(*) FILTER (WHERE done=0 AND due<>'' AND due<=?1),
@@ -174,7 +194,10 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
             Ok(json!({"name":r.get::<_,String>(0)?,"count":r.get::<_,i64>(1)?}))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(json!({"count":count,"offset":offset,"tasks":tasks,"counts":counts,"lists":lists,"inbox":inbox}))
+    let mut result = json!({"count":count,"offset":offset,"counts":counts,"inbox":inbox});
+    result["tasks"] = Value::Array(tasks);
+    result["lists"] = Value::Array(lists);
+    Ok(result)
 }
 pub fn request(path: &Path, q: Value) -> Result<Value> {
     let mut db = Connection::open(path)?;
@@ -211,6 +234,14 @@ pub fn request(path: &Path, q: Value) -> Result<Value> {
                 .query_map([], |row| row.get::<_, String>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             Ok(json!({"names":names}))
+        }
+        Some("fullTask") => {
+            let task = db.query_row(
+                "SELECT * FROM task_view WHERE id=? AND writer=? AND version=? AND deleted=0",
+                params![q["id"].as_str(), q["writer"].as_str(), q["version"].as_i64()],
+                read_task,
+            ).optional()?.ok_or("任务已更新，请重新打开。")?;
+            Ok(json!({"task":task}))
         }
         Some("save") => mutate(&mut db, &q),
         Some("sync") => archive::sync(&mut db, file),

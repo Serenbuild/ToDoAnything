@@ -6,21 +6,37 @@ extension Dictionary where Key == String, Value == Any {
     func flag(_ k: String) -> Bool { self[k] as? Bool ?? false }
     func num(_ k: String) -> Int { self[k] as? Int ?? 0 }
 }
-func day(_ extra: Int = 0) -> String {
-    let cal = Calendar(identifier: .gregorian)
-    let c = cal.dateComponents([.year, .month, .day], from: cal.date(byAdding: .day, value: extra, to: Date())!)
-    return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+// Calendar day offsets in the system time zone, including 23/25-hour days.
+func localDay(_ extra:Int=0)->(stamp:String,weekday:Int) {
+    var now=time(nil), civil=tm()
+    localtime_r(&now,&civil)
+    if extra != 0 {
+        civil.tm_mday += Int32(extra)
+        civil.tm_hour=12
+        civil.tm_isdst = -1
+        mktime(&civil)
+    }
+    var buffer=[CChar](repeating:0,count:11)
+    strftime(&buffer,11,"%Y-%m-%d",&civil)
+    return (String(cString:buffer),Int(civil.tm_wday))
 }
+func day(_ extra: Int = 0) -> String {localDay(extra).stamp}
 let measuring = CommandLine.arguments.contains("--measure")
 let root = measuring ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) :
     FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("ToDoAnything")
 let database = root.appendingPathComponent("Tasks.sqlite").path
 
 func call(_ request: Dict) -> Dict {
+    autoreleasepool { bridgeRequest(request) }
+}
+private func bridgeRequest(_ request: Dict) -> Dict {
     do {
-        let data = try JSONSerialization.data(withJSONObject: request)
-        let input = String(decoding: data, as: UTF8.self)
-        guard let ptr = todo_request(database, input) else { return ["error": "存储服务不可用"] }
+        var data = try JSONSerialization.data(withJSONObject: request)
+        data.append(0)
+        let result=data.withUnsafeBytes { (raw:UnsafeRawBufferPointer) in
+            todo_request(database,raw.baseAddress!.assumingMemoryBound(to:CChar.self))
+        }
+        guard let ptr = result else { return ["error": "存储服务不可用"] }
         defer { todo_free(ptr) }
         let reply = Data(bytesNoCopy: ptr, count: strlen(ptr), deallocator: .none)
         return try JSONSerialization.jsonObject(with: reply) as? Dict ?? ["error": "读取失败"]

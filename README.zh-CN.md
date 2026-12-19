@@ -1,7 +1,7 @@
 <h1 align="center">ToDoAnything</h1>
 
 <p align="center">
-  <img alt="v0.3.1 preview" src="https://img.shields.io/badge/version-0.3.1_preview-d1244f?style=flat">
+  <img alt="v0.4.0 preview" src="https://img.shields.io/badge/version-0.4.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -59,6 +59,18 @@
 
 [任务右键菜单](docs/images/task-menu.png) · [右上角菜单](docs/images/more-menu.png) · [删除与撤销](docs/images/deleted.png)
 
+### 应用内升级
+
+首次从 0.3.1 或更早版本升级时，请退出旧版，打开 DMG，将应用拖入有写入权限的「应用程序」文件夹并替换旧版。从该文件夹启动应用后，打开 **设置 → 应用更新**，也可以直接点右上角的 **检查更新**。
+
+<img src="docs/images/updates.png" width="812" alt="松林清泉皮肤下的更新页，显示当前版本、检查更新和选择本地安装包">
+
+- **在线更新** 仅在手动检查时查询最近 30 条 GitHub Releases，包含已发布的预览版。私有仓库需要在 Mac 上用 GitHub CLI 登录有读取权限的账号。应用不保存令牌。只有 Actions 构建产物时，请用本地升级。
+- **本地升级** 点「选择本地安装包」，选中新版 DMG，粘贴从可信渠道独立取得的 64 位 SHA-256 校验码。项目构建日志的「Build Apple Silicon preview」步骤会输出此值。
+- **安装并重启** 下载后先核对校验码、应用标识、版本和签名。可以返回继续工作，保存草稿、等同步完成后再确认安装。更新仅替换应用，保留任务和偏好。若系统拒绝启动新版，应用会尝试换回旧版。启动成功后，旧版会尝试移到废纸篓。
+
+预览包使用临时签名，无法据此确认发布者身份。只使用可信仓库的发布包或经独立核验的本地镜像。发布新版时，请同时递增版本号和构建号，使用 `vX.Y.Z` 或 `vX.Y.Z-preview` 标签，并附带有 SHA-256 摘要的 `ToDoAnything-X.Y.Z-arm64.dmg` 或 `ToDoAnything-X.Y.Z-preview-arm64.dmg`。
+
 ### 本机、备份和同步
 
 默认数据库在 `~/Library/Application Support/ToDoAnything/Tasks.sqlite`。关闭窗口退出应用。点击右上角的同步状态或更多菜单，选择「导出本地备份」。合并备份时保留其他任务，恢复已删除项，并按版本合并同一条任务。备份含明文任务和备注，请放在私人目录中。
@@ -71,4 +83,4 @@
 
 - 这是临时签名的 Mac 预览包，未做 Apple 公证。支持本应用的备份格式，尚不包含微软账号连接或 Microsoft To Do 导入。
 - 已用两个独立数据库模拟离线合并。真实 iCloud 网络延迟、冲突副本和两台 Mac 的联调还需验证。
-- 10 MB 是待验收的进程峰值目标，当前预览版超出。运行 `STRICT_MEMORY=1 bash scripts/check.sh` 可在超出 10,000,000 字节时返回失败。报告使用 macOS 的进程生命周期物理内存峰值，覆盖启动、编辑、切换皮肤、试听提示音、任务菜单、删除与撤销、256 条模拟任务的滚动搜索和文件夹合并。另在独立进程中用 512 条各含 15,000 字节备注的任务测试深度滚动和全文编辑。两组测试分别取峰值，不含截图、真实 iCloud 传输和系统文件选择面板。
+- 10 MB 是待验收的进程峰值目标，当前预览版超出。运行 `STRICT_MEMORY=1 bash scripts/check.sh` 可在超出 10,000,000 字节时返回失败。报告使用 macOS 的进程生命周期物理内存峰值，覆盖启动、编辑、切换皮肤、试听提示音、打开更新页、任务菜单、删除与撤销、256 条模拟任务的滚动搜索和文件夹合并。另在独立进程中用 512 条各含 15,000 字节备注的任务测试深度滚动和全文编辑。两组测试分别取峰值，不含截图、真实 iCloud 传输、系统文件选择面板、下载和安装过程。

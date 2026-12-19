@@ -1,7 +1,7 @@
 <h1 align="center">ToDoAnything</h1>
 
 <p align="center">
-  <img alt="v0.3.1 preview" src="https://img.shields.io/badge/version-0.3.1_preview-d1244f?style=flat">
+  <img alt="v0.4.0 preview" src="https://img.shields.io/badge/version-0.4.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -63,6 +63,18 @@ Click the circle to complete, the star to prioritize or the title to edit the li
 | Select, edit, complete | ↑ ↓, Return, Space |
 | Leave the editor / undo last saved change | Esc / ⌘Z with empty task entry |
 
+### In-app updates
+
+If you have 0.3.1 or earlier, quit the app and drag the new copy from the disk image into a writable Applications folder once. Launch it there. Open **Settings → App Updates** (设置 → 应用更新) or choose **Check for Updates** (检查更新) in the top-right menu.
+
+<img src="docs/images/updates.png" width="812" alt="The update panel in the pine theme with the current version, manual check and local installer options">
+
+- **Check online** to search the 30 most recent GitHub releases, including published previews. Checks are manual. Private access requires GitHub CLI signed in with repository read access. The app stores no token. For Actions builds without a release, use the local option.
+- **Choose a local DMG** and paste the 64-character SHA-256 from an independent, trusted source. The “Build Apple Silicon preview” step prints the checksum in the build log.
+- **Install and restart** when ready. The app checks the digest, bundle identity, version and signature. Finish edits and let sync complete first. Replacement leaves tasks and preferences in place. If macOS refuses to launch the new copy, the updater attempts to restore the previous one. After a successful launch it tries to move the old copy to Trash.
+
+The ad hoc signature does not authenticate the publisher. Use a trusted release or an independently verified image. For releases, increment both the version and build number. Tag `vX.Y.Z` or `vX.Y.Z-preview` and attach `ToDoAnything-X.Y.Z-arm64.dmg` or `ToDoAnything-X.Y.Z-preview-arm64.dmg` with a SHA-256 asset digest.
+
 ### Data and recovery
 
 The database lives at `~/Library/Application Support/ToDoAnything/Tasks.sqlite`. Use the top-right menu to export a portable `.todoarchive` or merge a backup. Plain UTF-8 archives contain a version header, one JSON object per line and a record count. Keep them private.
@@ -81,4 +93,4 @@ bash scripts/build.sh
 bash scripts/check.sh
 ```
 
-The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises consecutive entries, editing, list colors, themes, sound selection, 256 tasks, paging, search and a folder round trip. A second process tests scrolling and editing 512 tasks with 15,000-byte notes. The app reads short previews and checks the revision before fetching the full note for an edit. Screenshots run separately. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.
+The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises consecutive entries, editing, list colors, themes, sound selection, 256 tasks, paging, search and a folder round trip. A second process tests scrolling and editing 512 tasks with 15,000-byte notes. The app reads short previews and checks the revision before fetching the full note for an edit. Screenshots and the isolated DMG upgrade, rollback and relaunch tests run separately. The update tests use simulated GitHub responses with the actual disk image. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.

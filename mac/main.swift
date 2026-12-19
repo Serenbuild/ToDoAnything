@@ -74,6 +74,29 @@ final class App: NSObject, NSApplicationDelegate {
     func exercise(){
         let b=board!
         metric("launch")
+        if CommandLine.arguments.contains("--long-notes") {
+            // Separate process to expose transient peaks hidden by short, single-line tasks.
+            let note=String(repeating:"松林",count:2500)
+            for i in 0..<512 {
+                autoreleasepool {
+                    precondition(call(["cmd":"save","task":["title":"长备注 \(i)","note":note]])["error"]==nil)
+                }
+            }
+            metric("long_seed")
+            for i in [0,96,240,400,500] {
+                autoreleasepool {b.offset=i;b.load();b.displayIfNeeded()}
+            }
+            metric("long_scroll")
+            b.toggle("star",b.tasks[0])
+            b.offset=0;b.load()
+            precondition(b.tasks[0].flag("star"))
+            b.openTask(b.tasks[0])
+            precondition(b.fields[3].stringValue==note)
+            b.commit()
+            metric("long_edit")
+            try? FileManager.default.removeItem(at:root)
+            exit(0)
+        }
         autoreleasepool {
             precondition(b.mode=="quick" && b.sidebarLists[0].str("name")==inboxName)
             let input=b.fields[0]

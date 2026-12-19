@@ -9,6 +9,7 @@ awk '/peak_bytes/ {split($3,p,"="); if(p[2]>peak) peak=p[2]} END {
  if(peak>10000000) print "::warning::Above the requested 10 MB budget"
 }' dist/ToDoAnything-memory.txt
 "$app" --measure --snapshot
+"$app" --measure --long-notes | tee dist/ToDoAnything-long-notes.txt
 if [[ "${STRICT_MEMORY:-0}" == 1 ]]; then
-  awk '/peak_bytes/ {split($3,p,"="); if(p[2]>10000000) exit 1}' dist/ToDoAnything-memory.txt
+  awk '/peak_bytes/ {split($3,p,"="); if(p[2]>10000000) exit 1}' dist/ToDoAnything-memory.txt dist/ToDoAnything-long-notes.txt
 fi

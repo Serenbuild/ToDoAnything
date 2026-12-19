@@ -49,6 +49,11 @@ final class Board: NSView, NSTextFieldDelegate {
         if selected >= min(tasks.count,rows) {selected = -1}
         needsDisplay = true
     }
+    override func hitTest(_ point:P)->NSView? {
+        // Route outside clicks to the menu, including clicks over the field editor.
+        if let popup=popup,frame.contains(point) {return popup}
+        return super.hitTest(point)
+    }
     override func draw(_ dirtyRect:R) { autoreleasepool { paint() } }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -58,11 +63,24 @@ final class Board: NSView, NSTextFieldDelegate {
     }
     override func mouseMoved(with event:NSEvent) {
         let p=convert(event.locationInWindow,from:nil)
-        if settingsOpen {hover=p;return}
+        if settingsOpen || popup != nil {hover=p;return}
         if colorList != nil && (paletteRect.contains(p) || paletteRect.contains(hover)) {needsDisplay=true}
-        if settingsRect.contains(p) != settingsRect.contains(hover) {needsDisplay=true}
-        if (p.x<side) != (hover.x<side) || (p.x<side ? navRectIndex(p) != navRectIndex(hover) : rowRectIndex(p) != rowRectIndex(hover)) {needsDisplay=true}
+        let from=hoverFrame(hover), to=hoverFrame(p)
+        if from != to {
+            if let r=from {setNeedsDisplay(r)}
+            if let r=to {setNeedsDisplay(r)}
+        }
         hover=p
+    }
+    func hoverFrame(_ p:P)->R? {
+        if p.x<side {
+            if settingsRect.contains(p) {return settingsRect}
+            let i=navRectIndex(p)
+            guard i>=0 else {return nil}
+            return i<4 ? navRect(i):folderRect(i-4)
+        }
+        let i=rowRectIndex(p)
+        return tasks.indices.contains(i) ? rowRect(i):nil
     }
     func navRectIndex(_ p:P)->Int {
         if let i=(0..<4).first(where:{navRect($0).contains(p)}) {return i}
@@ -72,6 +90,7 @@ final class Board: NSView, NSTextFieldDelegate {
     override func mouseExited(with event:NSEvent) { hover=P(x:-1,y:-1);needsDisplay=true }
     override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance();needsDisplay=true }
     override func setFrameSize(_ newSize:NSSize) {
+        if newSize != frame.size {popup?.close()}
         let previousRows=rows
         super.setFrameSize(newSize)
         if rows != previousRows && window != nil {load()}
@@ -117,6 +136,7 @@ final class Board: NSView, NSTextFieldDelegate {
         colorList=nil
         window?.makeFirstResponder(self)
         for f in fields {f.nextKeyView=nil;f.delegate=nil;f.removeFromSuperview()}
+        if mode=="edit" {original=nil;draft=[:]}
         fields.removeAll();mode="";message=""
         if !search.isEmpty {search="";load(reset:true)}
         needsDisplay=true

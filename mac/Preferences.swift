@@ -80,6 +80,7 @@ extension Board {
         settingsOpen=false
         fields.forEach {$0.isHidden=false}
         if let i=focusIndex,fields.indices.contains(i){window?.makeFirstResponder(fields[i])}
+        reclaim_pages()
         needsDisplay=true
     }
     func settingsClick(_ p:P) {

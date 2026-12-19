@@ -12,26 +12,27 @@ struct Choice {
 final class Popup:NSView {
     override var isFlipped:Bool {true}
     override var acceptsFirstResponder:Bool {true}
-    let choices:[Choice], anchor:P, width:CGFloat
+    let choices:[Choice], width:CGFloat, capacity:Int
     var offset=0, hot = -1
     weak var previous:NSTextField?
     var selection:NSRange?
     var wheel:CGFloat=0
     var board:Board? {superview as? Board}
-    let pitch:CGFloat=34
-    var capacity:Int {max(1,min(choices.count,Int((bounds.height-74)/pitch)))}
-    var card:R {
-        let height=CGFloat(capacity)*pitch+16
-        return R(x:min(max(12,anchor.x),bounds.width-width-12),
-                 y:min(max(30,anchor.y),bounds.height-height-14),width:width,height:height)
-    }
+    static let rowPitch:CGFloat=34
+    var pitch:CGFloat {Self.rowPitch}
+    var card:R {R(x:6,y:6,width:width,height:CGFloat(capacity)*pitch+16)}
     func row(_ i:Int)->R {
         R(x:card.minX+7,y:card.minY+8+CGFloat(i-offset)*pitch,width:width-14,height:pitch)
     }
     init(_ owner:Board,_ entries:[Choice],at point:P,width:CGFloat,index:Int=0) {
-        choices=entries;anchor=point;self.width=width
-        super.init(frame:owner.bounds)
-        autoresizingMask=[.width,.height]
+        let pitch=Self.rowPitch
+        choices=entries;self.width=width
+        capacity=max(1,min(entries.count,Int((owner.h-74)/pitch)))
+        let height=CGFloat(capacity)*pitch+16
+        let x=min(max(12,point.x),owner.w-width-12)
+        let y=min(max(30,point.y),owner.h-height-14)
+        // The backing surface covers only the card and its shadow, also on Retina.
+        super.init(frame:R(x:floor(x)-6,y:floor(y)-6,width:width+12,height:height+15))
         offset=max(0,min(entries.count-capacity,index-capacity/2))
         previous=owner.fields.first(where:{$0.currentEditor() != nil})
         selection=previous?.currentEditor()?.selectedRange
@@ -42,12 +43,13 @@ final class Popup:NSView {
         guard let b=board else {return}
         let host=b.window
         b.popup=nil
+        let damage=frame
         removeFromSuperview()
         if let field=previous,field.superview===b,!field.isHidden {
             host?.makeFirstResponder(field)
             if let s=selection,NSMaxRange(s)<=field.stringValue.utf16.count {field.currentEditor()?.selectedRange=s}
         } else {host?.makeFirstResponder(b)}
-        b.needsDisplay=true
+        b.setNeedsDisplay(damage)
     }
     func activate(_ index:Int) {
         guard let b=board,choices.indices.contains(index) else {close();return}

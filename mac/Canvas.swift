@@ -69,8 +69,9 @@ extension Board {
     func paint() {
         let c=ink
         box(bounds,c.bg)
-        sidebar(c)
+        if needsToDraw(R(x:0,y:0,width:side,height:h)) {sidebar(c)}
         if !settingsOpen && mode=="edit" {drawEditor(c);return}
+        if !needsToDraw(R(x:side,y:0,width:w-side,height:h)) {return}
         topbar(c)
         if settingsOpen {paintPreferences(c);return}
         let x=side+30, today=localDay(), date=today.stamp
@@ -108,6 +109,7 @@ extension Board {
             let tomorrow=day(1)
             for (i,t) in tasks.prefix(rows).enumerated() {
                 let r=rowRect(i), y=r.midY, done=t.flag("done"), due=t.str("due")
+                if !needsToDraw(r.insetBy(dx:-1,dy:-1)) {continue}
                 if selected==i || r.contains(hover) {box(r.insetBy(dx:3,dy:3),selected==i ? c.tint : c.hover,10)}
                 if i>0 {box(R(x:r.minX+16,y:r.minY,width:r.width-32,height:0.6),c.rule)}
                 glyph(done ? "done":"circle",r.minX+25,y,done ? rgb(0x218766) : c.quiet,solid:done)

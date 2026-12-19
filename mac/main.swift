@@ -8,6 +8,9 @@ final class App: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     var board: Board!
     func applicationDidFinishLaunching(_ notification:Notification) {
+        autoreleasepool { startWindow() }
+    }
+    private func startWindow() {
         probe("app_ready")
         NSWindow.allowsAutomaticWindowTabbing=false
         do {try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])}
@@ -173,14 +176,21 @@ final class App: NSObject, NSApplicationDelegate {
             let event=NSEvent.mouseEvent(with:.rightMouseDown,location:location,modifierFlags:[],timestamp:0,
                                         windowNumber:window.windowNumber,context:nil,eventNumber:1,clickCount:1,pressure:1)!
             b.rightMouseDown(with:event)
-            precondition(b.popup != nil)
+            let panel=b.popup!
+            precondition(panel.frame.width<b.w/2 && panel.frame.height<b.h)
+            precondition(b.hitTest(P(x:32,y:67))===panel)
             b.displayIfNeeded()
         }
         autoreleasepool {
             precondition(abs(b.fields[0].frame.midY-b.entryRect.midY)<0.6)
             let item=b.tasks[2]
             context(2)
-            b.popup!.activate(0)
+            let menu=b.popup!
+            let first=menu.row(0)
+            let click=NSEvent.mouseEvent(with:.leftMouseDown,location:menu.convert(P(x:first.midX,y:first.midY),to:nil),
+                                        modifierFlags:[],timestamp:0,windowNumber:window.windowNumber,context:nil,
+                                        eventNumber:2,clickCount:1,pressure:1)!
+            menu.mouseDown(with:click)
             precondition(b.tasks[0].str("id")==item.str("id") && b.tasks[0].flag("pinned"))
             precondition(b.tasks[0].flag("star")==item.flag("star"))
             context(0)
@@ -256,7 +266,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 }
 probe("before_app")
-let application=NSApplication.shared
+let application=autoreleasepool {NSApplication.shared}
 probe("app")
 let delegate=App()
 application.setActivationPolicy(.regular)

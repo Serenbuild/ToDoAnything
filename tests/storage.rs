@@ -148,3 +148,39 @@ fn menu_includes_lists_beyond_sidebar_page() {
     assert_eq!(names["names"].as_array().unwrap().len(), 30);
     assert_eq!(names["names"][29], "f29");
 }
+
+#[test]
+fn pin_migrates_sorts_syncs_and_survives_backup() {
+    let d = Temp::new("pin");
+    let mut task = d.save("a", json!({"title":"keep"}));
+    // Recreate the original schema and a v1 backup with no pin field.
+    let db = rusqlite::Connection::open(d.0.join("a")).unwrap();
+    db.execute_batch("DROP VIEW task_view; DROP TABLE task_pin; PRAGMA user_version=1;").unwrap();
+    drop(db);
+    task.as_object_mut().unwrap().remove("pinned");
+    let old = d.0.join("old.todoarchive");
+    fs::write(&old, format!("ToDoAnything/1\n{task}\nEND 1\n")).unwrap();
+    d.call("legacy", json!({"cmd":"import","path":old}));
+    assert_eq!(d.tasks("legacy")[0]["pinned"], false);
+    assert_eq!(d.tasks("a")[0]["pinned"], false);
+    d.save("a", json!({"title":"due","star":true,"due":"2026-12-01"}));
+    task["pinned"] = json!(true);
+    let mut pinned = d.save("a", task);
+    assert_eq!(d.tasks("a")[0], pinned);
+    assert_eq!(pinned["star"], false);
+    d.sync("a");
+    d.sync("b");
+    assert_eq!(d.tasks("b")[0], pinned);
+    d.call("b", json!({"cmd":"import","path":old}));
+    assert_eq!(d.tasks("b")[0], pinned);
+    let backup = d.0.join("pins.todoarchive");
+    d.call("b", json!({"cmd":"export","path":backup}));
+    d.call("c", json!({"cmd":"import","path":backup}));
+    assert_eq!(d.tasks("c")[0], pinned);
+    pinned["pinned"] = json!(false);
+    d.save("b", pinned);
+    d.sync("b");
+    d.sync("a");
+    assert_eq!(d.tasks("a")[0]["title"], "due");
+    assert_eq!(d.tasks("a")[1]["pinned"], false);
+}

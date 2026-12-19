@@ -19,6 +19,7 @@ struct Task {
     note: String,
     due: String,
     star: bool,
+    pinned: bool,
     done: bool,
     deleted: bool,
     version: i64,
@@ -36,6 +37,7 @@ fn read_task(row: &Row<'_>) -> rusqlite::Result<Task> {
         deleted: row.get(7)?,
         version: row.get(8)?,
         writer: row.get(9)?,
+        pinned: row.get(10)?,
     })
 }
 fn valid_id(s: &str) -> bool {
@@ -74,12 +76,21 @@ fn save(db: &Connection, t: &Task) -> Result<usize> {
     {
         return Err("任务数据无效。请检查日期、标题、清单或备注长度。".into());
     }
-    Ok(db.execute("INSERT INTO task VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+    let changed = db.execute("INSERT INTO task VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
         ON CONFLICT(id) DO UPDATE SET title=excluded.title,folder=excluded.folder,note=excluded.note,
         due=excluded.due,star=excluded.star,done=excluded.done,deleted=excluded.deleted,
         version=excluded.version,writer=excluded.writer
         WHERE (excluded.version,excluded.writer)>(task.version,task.writer)",
-        params![t.id,t.title,t.list,t.note,t.due,t.star,t.done,t.deleted,t.version,t.writer])?)
+        params![t.id,t.title,t.list,t.note,t.due,t.star,t.done,t.deleted,t.version,t.writer])?;
+    // Change pin state only when this revision wins, inside the same transaction.
+    if changed > 0 {
+        if t.pinned && !t.deleted {
+            db.execute("INSERT OR IGNORE INTO task_pin VALUES(?)", [&t.id])?;
+        } else {
+            db.execute("DELETE FROM task_pin WHERE task_id=?", [&t.id])?;
+        }
+    }
+    Ok(changed)
 }
 fn mutate(db: &mut Connection, q: &Value) -> Result<Value> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -88,7 +99,7 @@ fn mutate(db: &mut Connection, q: &Value) -> Result<Value> {
         t.id = tx.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?;
     } else {
         let prev = tx
-            .query_row("SELECT * FROM task WHERE id=?", [&t.id], read_task)
+            .query_row("SELECT * FROM task_view WHERE id=?", [&t.id], read_task)
             .optional()?;
         if prev
             .as_ref()
@@ -134,8 +145,8 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
         .clamp(0, (count - 1).max(0));
     let limit = q["limit"].as_i64().unwrap_or(24).clamp(1, 24);
     let mut stmt = db.prepare(&format!(
-        "SELECT * FROM task WHERE {filter}
-        ORDER BY done,CASE WHEN done=1 THEN '' ELSE coalesce(nullif(due,''),'9999-99-99') END,
+        "SELECT * FROM task_view WHERE {filter}
+        ORDER BY pinned DESC,done,CASE WHEN done=1 THEN '' ELSE coalesce(nullif(due,''),'9999-99-99') END,
         star DESC,version DESC,id LIMIT ?5 OFFSET ?4"
     ))?;
     let tasks = stmt
@@ -169,7 +180,7 @@ pub fn request(path: &Path, q: Value) -> Result<Value> {
     let mut db = Connection::open(path)?;
     db.busy_timeout(Duration::from_secs(4))?;
     db.execute_batch("PRAGMA cache_size=-128; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;")?;
-    if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 0 {
+    if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 2 {
         db.execute_batch("BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS task(id TEXT PRIMARY KEY,title TEXT,folder TEXT,note TEXT,due TEXT,
             star INTEGER,done INTEGER,deleted INTEGER,version INTEGER,writer TEXT);
@@ -178,7 +189,10 @@ pub fn request(path: &Path, q: Value) -> Result<Value> {
         CREATE INDEX IF NOT EXISTS pending ON task(done,due,star) WHERE deleted=0;
         CREATE TABLE IF NOT EXISTS state(device TEXT PRIMARY KEY,dirty INTEGER,location TEXT);
         INSERT INTO state SELECT lower(hex(randomblob(16))),1,'' WHERE NOT EXISTS (SELECT 1 FROM state);
-        PRAGMA user_version=1; COMMIT;")?;
+        CREATE TABLE IF NOT EXISTS task_pin(task_id TEXT PRIMARY KEY) WITHOUT ROWID;
+        CREATE VIEW IF NOT EXISTS task_view AS
+            SELECT task.*, EXISTS(SELECT 1 FROM task_pin WHERE task_id=task.id) AS pinned FROM task;
+        PRAGMA user_version=2; COMMIT;")?;
     }
     let file = Path::new(q["path"].as_str().unwrap_or(""));
     match q["cmd"].as_str() {

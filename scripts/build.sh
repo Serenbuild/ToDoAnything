@@ -18,4 +18,4 @@ codesign --verify --strict "$app"
 mkdir -p build/image
 ditto "$app" build/image/ToDoAnything.app
 ln -sfn /Applications build/image/Applications
-hdiutil create -ov -volname ToDoAnything -srcfolder build/image -format UDZO "dist/ToDoAnything-0.3.0-preview-$arch.dmg"
+hdiutil create -ov -volname ToDoAnything -srcfolder build/image -format UDZO "dist/ToDoAnything-0.3.1-preview-$arch.dmg"

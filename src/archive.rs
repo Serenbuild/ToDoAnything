@@ -18,9 +18,9 @@ pub(super) fn export(db: &Connection, path: &Path, sync: bool) -> Result<()> {
         let mut out = BufWriter::new(f);
         writeln!(out, "{HEADER}")?;
         let sql = if sync {
-            "SELECT * FROM task ORDER BY id"
+            "SELECT * FROM task_view ORDER BY id"
         } else {
-            "SELECT * FROM task WHERE deleted=0 ORDER BY id"
+            "SELECT * FROM task_view WHERE deleted=0 ORDER BY id"
         };
         let mut stmt = db.prepare(sql)?;
         let mut count = 0;

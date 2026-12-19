@@ -114,9 +114,12 @@ extension Board {
                 var meta=[String]()
                 if scope != "list" {meta.append(listName(t.str("list")))}
                 if !t.str("note").isEmpty {meta.append(t.str("note").replacingOccurrences(of:"\n",with:" "))}
-                let width=r.width-(due.isEmpty ? 96:189)
-                label(t.str("title"),r.minX+48,y-(meta.isEmpty ? 0:9),14,done ? c.quiet:c.text,.semibold,width)
-                label(meta.joined(separator:"  ·  "),r.minX+48,y+12,11,c.quiet,.regular,width)
+                let pinned=t.flag("pinned")
+                let lead:CGFloat=pinned ? 69:48
+                if pinned {glyph("pin",r.minX+54,y,c.accent)}
+                let width=r.width-(due.isEmpty ? 96:189)-(lead-48)
+                label(t.str("title"),r.minX+lead,y-(meta.isEmpty ? 0:9),14,done ? c.quiet:c.text,.semibold,width)
+                label(meta.joined(separator:"  ·  "),r.minX+lead,y+12,11,c.quiet,.regular,width)
                 if !due.isEmpty {
                     let short=due==date ? "今天" : due==tomorrow ? "明天" : due.prefix(4)==date.prefix(4) ? String(due.suffix(5)) : due
                     let color=done ? c.quiet : due<date ? c.coral : due==date ? c.accent : c.quiet
@@ -132,7 +135,8 @@ extension Board {
             let span=CGFloat(rows)*56
             box(R(x:w-15,y:taskTop+span*CGFloat(offset)/CGFloat(count),width:3,height:span*CGFloat(rows)/CGFloat(count)),c.quiet.withAlphaComponent(0.45),1.5)
         }
-        if !message.isEmpty {label(message,x,h-14,11,message.hasPrefix("已添加") ? c.accent:c.coral,.medium,w-x-16)}
+        if !message.isEmpty {label(message,x,h-15,11,message.hasPrefix("已添加") ? c.accent:c.coral,.medium,w-x-16)}
+        paintToast(c)
     }
     func measure(_ s:String,_ size:CGFloat,_ weight:NSFont.Weight)->CGFloat {
         let raw=CTLineCreateWithAttributedString(NSAttributedString(string:s,attributes:[.font:boardFont(size,weight)]))

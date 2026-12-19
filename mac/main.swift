@@ -64,6 +64,7 @@ final class App: NSObject, NSApplicationDelegate {
         board.load()
         board.mirror.schedule()
     }
+    func applicationDidResignActive(_ notification:Notification) {board?.popup?.close()}
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
     func metric(_ stage:String) {
         window.displayIfNeeded()
@@ -88,7 +89,7 @@ final class App: NSObject, NSApplicationDelegate {
             precondition(b.count==2 && b.inboxCount==2 && b.tasks[0].str("list")==inboxName)
             b.choose("list",inboxName)
             precondition(b.count==2)
-            let destination=NSMenuItem(title:"工作",action:nil,keyEquivalent:"")
+            let destination="工作"
             b.choose("today");b.fillList(destination)
             precondition(b.newTask().str("due")==day() && b.targetName=="工作")
             b.choose("star");b.fillList(destination)
@@ -137,7 +138,46 @@ final class App: NSObject, NSApplicationDelegate {
                 try! bitmap.representation(using:.png,properties:[:])!.write(to:dest)
             }
         }
-        if CommandLine.arguments.contains("--snapshot") {
+        let snapshots=CommandLine.arguments.contains("--snapshot")
+        func context(_ index:Int) {
+            let row=b.rowRect(index)
+            let location=b.convert(P(x:row.midX,y:row.midY),to:nil)
+            let event=NSEvent.mouseEvent(with:.rightMouseDown,location:location,modifierFlags:[],timestamp:0,
+                                        windowNumber:window.windowNumber,context:nil,eventNumber:1,clickCount:1,pressure:1)!
+            b.rightMouseDown(with:event)
+            precondition(b.popup != nil)
+            b.displayIfNeeded()
+        }
+        autoreleasepool {
+            precondition(abs(b.fields[0].frame.midY-b.entryRect.midY)<0.6)
+            let item=b.tasks[2]
+            context(2)
+            b.popup!.activate(0)
+            precondition(b.tasks[0].str("id")==item.str("id") && b.tasks[0].flag("pinned"))
+            precondition(b.tasks[0].flag("star")==item.flag("star"))
+            context(0)
+            if snapshots {capture("TaskMenu")}
+            b.popup!.activate(0)
+            precondition(!b.tasks.contains(where:{$0.flag("pinned")}))
+            b.menuAt(.zero);b.displayIfNeeded()
+            if snapshots {capture("MoreMenu")}
+            b.popup!.close()
+            b.listMenu(P(x:b.targetRect.midX,y:b.targetRect.midY))
+            precondition(b.popup!.choices.count==5)
+            b.popup!.close()
+            let removed=b.tasks[0].str("id")
+            context(0);b.popup!.activate(4)
+            precondition(b.count==5 && b.toastTimer != nil && b.toastRect.maxY<b.h-30)
+            if snapshots {
+                capture("Deleted")
+                RunLoop.current.run(until:Date().addingTimeInterval(3.8))
+                precondition(b.toastTimer==nil && b.undoTask != nil)
+            }
+            b.undoLast()
+            precondition(b.count==6 && b.toastTimer==nil && b.tasks.contains(where:{$0.str("id")==removed}))
+            metric("actions")
+        }
+        if snapshots {
             for theme in Skin.allCases {
                 b.useSkin(theme)
                 capture(theme == .rose ? "Preview":theme.rawValue)

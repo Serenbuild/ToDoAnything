@@ -66,6 +66,7 @@ extension Board {
         needsDisplay=true
     }
     @objc func showSettings() {
+        popup?.close()
         dismissColors()
         if settingsOpen {return}
         focusIndex=fields.firstIndex(where:{$0.currentEditor() != nil})

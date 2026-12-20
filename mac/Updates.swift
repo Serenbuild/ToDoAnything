@@ -139,6 +139,7 @@ extension Board {
     var actionButton:R {R(x:(side+w)/2-63,y:303,width:126,height:37)}
     var alternativeButton:R {R(x:(side+w)/2-80,y:349,width:160,height:30)}
     @objc func checkUpdates() {
+        guard importing==nil else {return}
         showSettings()
         updateOpen=true
         switch updates.phase {

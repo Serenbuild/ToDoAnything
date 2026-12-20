@@ -199,3 +199,35 @@ fn previews_never_replace_complete_notes() {
     d.save("a", a);
     assert!(request(&d.0.join("a"), load).is_err());
 }
+
+#[test]
+fn microsoft_import_is_atomic_and_preserves_edits_and_deletions() {
+    use todoanything::import_microsoft;
+    let d = Temp::new("ms");
+    let path = d.0.join("a");
+    d.save("a", json!({"title":"keep"}));
+    let row = json!({"id":"1234567890abcdef1234567890abcdef","title":"source","list":"工作"});
+    let rows = format!("{row}\n{row}\n");
+    let preview = import_microsoft(&path, rows.as_bytes(), false).unwrap();
+    assert_eq!(preview["added"], 1);
+    assert_eq!(preview["duplicate"], 1);
+    assert_eq!(d.tasks("a").as_array().unwrap().len(), 1);
+    let bad = format!("{row}\ninvalid");
+    assert!(import_microsoft(&path, bad.as_bytes(), true).is_err());
+    assert_eq!(d.tasks("a").as_array().unwrap().len(), 1);
+    let summary = import_microsoft(&path, rows.as_bytes(), true).unwrap();
+    d.call("before", json!({"cmd":"import","path":summary["backup"]}));
+    assert_eq!(d.tasks("before")[0]["title"], "keep");
+    assert_eq!(d.tasks("before").as_array().unwrap().len(), 1);
+    let mut t = d.tasks("a")[0].clone();
+    t["title"] = json!("local");
+    t = d.save("a", t);
+    assert_eq!(import_microsoft(&path, rows.as_bytes(), true).unwrap()["added"], 0);
+    assert_eq!(d.tasks("a")[0]["title"], "local");
+    t["deleted"] = json!(true);
+    d.save("a", t);
+    d.sync("a");
+    d.sync("b");
+    assert_eq!(import_microsoft(&d.0.join("b"), rows.as_bytes(), true).unwrap()["added"], 0);
+    assert_eq!(d.tasks("b").as_array().unwrap().len(), 1);
+}

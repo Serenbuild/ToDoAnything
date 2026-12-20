@@ -8,6 +8,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 mod archive;
+mod microsoft;
+pub use microsoft::import_microsoft;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Serialize, Deserialize, Default, Debug, Clone)]
@@ -63,7 +65,7 @@ fn valid_day(s: &str) -> bool {
         && d >= 1
         && d <= [31, 28 + leap as u32, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m as usize - 1]
 }
-fn save(db: &Connection, t: &Task) -> Result<usize> {
+fn validate(t: &Task) -> Result<()> {
     if !valid_id(&t.id)
         || !valid_id(&t.writer)
         || t.version <= 0
@@ -76,6 +78,10 @@ fn save(db: &Connection, t: &Task) -> Result<usize> {
     {
         return Err("任务数据无效。请检查日期、标题、清单或备注长度。".into());
     }
+    Ok(())
+}
+fn save(db: &Connection, t: &Task) -> Result<usize> {
+    validate(t)?;
     let changed = db.execute("INSERT INTO task VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
         ON CONFLICT(id) DO UPDATE SET title=excluded.title,folder=excluded.folder,note=excluded.note,
         due=excluded.due,star=excluded.star,done=excluded.done,deleted=excluded.deleted,
@@ -199,8 +205,8 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
     result["lists"] = Value::Array(lists);
     Ok(result)
 }
-pub fn request(path: &Path, q: Value) -> Result<Value> {
-    let mut db = Connection::open(path)?;
+fn connect(path: &Path) -> Result<Connection> {
+    let db = Connection::open(path)?;
     db.busy_timeout(Duration::from_secs(4))?;
     db.execute_batch("PRAGMA cache_size=-128; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;")?;
     if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 2 {
@@ -217,6 +223,10 @@ pub fn request(path: &Path, q: Value) -> Result<Value> {
             SELECT task.*, EXISTS(SELECT 1 FROM task_pin WHERE task_id=task.id) AS pinned FROM task;
         PRAGMA user_version=2; COMMIT;")?;
     }
+    Ok(db)
+}
+pub fn request(path: &Path, q: Value) -> Result<Value> {
+    let mut db = connect(path)?;
     let file = Path::new(q["path"].as_str().unwrap_or(""));
     match q["cmd"].as_str() {
         Some("view") => {
@@ -265,6 +275,9 @@ pub unsafe extern "C" fn todo_request(path: *const c_char, input: *const c_char)
         let q = serde_json::from_slice(unsafe { CStr::from_ptr(input) }.to_bytes())?;
         request(Path::new(p), q)
     });
+    reply(result)
+}
+fn reply(result: std::thread::Result<Result<Value>>) -> *mut c_char {
     let v = match result {
         Ok(Ok(v)) => v,
         Ok(Err(e)) => json!({"error":e.to_string()}),

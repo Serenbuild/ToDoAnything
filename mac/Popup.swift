@@ -27,10 +27,12 @@ final class Popup:NSView {
     init(_ owner:Board,_ entries:[Choice],at point:P,width:CGFloat,index:Int=0) {
         let pitch=Self.rowPitch
         choices=entries;self.width=width
-        capacity=max(1,min(entries.count,Int((owner.h-74)/pitch)))
+        let available=owner.mode=="quick" && point.y<0 ? owner.entryRect.minY-56:owner.h-74
+        capacity=max(1,min(entries.count,Int(available/pitch)))
         let height=CGFloat(capacity)*pitch+16
         let x=min(max(12,point.x),owner.w-width-12)
-        let y=min(max(30,point.y),owner.h-height-14)
+        let anchor=point.y<0 ? -point.y-height:point.y
+        let y=min(max(30,anchor),owner.h-height-14)
         // The backing surface covers only the card and its shadow, also on Retina.
         super.init(frame:R(x:floor(x)-6,y:floor(y)-6,width:width+12,height:height+15))
         offset=max(0,min(entries.count-capacity,index-capacity/2))
@@ -137,7 +139,8 @@ extension Board {
                         Choice("在访达中显示同步文件夹","folder"){$0.reveal()},
                         Choice("停用同步，保留本机数据","close"){$0.disable()}]
         }
-        actions += [Choice("导出本地备份","export"){$0.backup()},Choice("合并备份","import"){$0.restore()}]
+        actions += [Choice("导入 Microsoft To Do","import"){$0.chooseMicrosoftFile()},
+                    Choice("导出本地备份","export"){$0.backup()},Choice("合并备份","import"){$0.restore()}]
         present(actions,at:P(x:w-292,y:57),width:262)
     }
     func listMenu(_ p:P) {
@@ -146,7 +149,7 @@ extension Board {
         let current=mode=="edit" ? listName(fields[1].stringValue) : targetName
         let all=[inboxName]+names
         let entries=all.map {name in Choice(name,"list",name==current ? "✓":""){$0.fillList(name)}}
-        present(entries,at:P(x:w-251,y:p.y+17),width:220,index:all.firstIndex(of:current) ?? 0)
+        present(entries,at:P(x:w-251,y:mode=="quick" ? -(entryRect.minY-9):p.y+17),width:220,index:all.firstIndex(of:current) ?? 0)
     }
     func taskMenu(at p:P) {
         guard !settingsOpen,mode != "edit",let i=tasks.prefix(rows).indices.first(where:{rowRect($0).contains(p)}) else {return}
@@ -161,7 +164,7 @@ extension Board {
         ]
         present(actions,at:P(x:p.x+3,y:p.y+3),width:174)
     }
-    var toastRect:R {R(x:(side+w-208)/2,y:h-79,width:208,height:42)}
+    var toastRect:R {R(x:(side+w-208)/2,y:mode=="quick" ? entryRect.minY-54:h-79,width:208,height:42)}
     func clearToast() {
         toastTimer?.invalidate();toastTimer=nil
         needsDisplay=true

@@ -2,8 +2,8 @@ import AppKit
 import CoreText
 
 extension Board {
-    var taskTop:CGFloat {186}
-    var entryRect:R {R(x:side+30,y:126,width:w-side-60,height:45)}
+    var taskTop:CGFloat {mode=="quick" ? 126:186}
+    var entryRect:R {R(x:side+30,y:mode=="quick" ? h-70:126,width:w-side-60,height:45)}
     var targetRect:R {R(x:w-169,y:entryRect.midY-14,width:92,height:28)}
     func navRect(_ i:Int) -> R {R(x:13,y:110+CGFloat(i)*36,width:side-26,height:34)}
     func folderRect(_ i:Int) -> R {R(x:13,y:293+CGFloat(i)*33,width:side-26,height:31)}
@@ -55,7 +55,7 @@ extension Board {
         let x=side+30
         label(settingsOpen ? "偏好":"工作区",x,40,12,c.quiet,.medium)
         label("›",x+48,40,16,c.quiet)
-        label(updateOpen ? "应用更新" : (settingsOpen ? "设置":heading),x+66,40,12,c.text,.medium,w-x-310)
+        label(importing != nil ? "Microsoft To Do" : updateOpen ? "应用更新" : (settingsOpen ? "设置":heading),x+66,40,12,c.text,.medium,w-x-310)
         box(R(x:side,y:61,width:w-side,height:1),c.rule)
         if !settingsOpen {
             let left=w-123-measure(mirror.status,11,.medium)
@@ -73,6 +73,7 @@ extension Board {
         if !settingsOpen && mode=="edit" {drawEditor(c);return}
         if !needsToDraw(R(x:side,y:0,width:w-side,height:h)) {return}
         topbar(c)
+        if let page=importing {paintImport(page,c);return}
         if settingsOpen {paintPreferences(c);return}
         let x=side+30, today=localDay(), date=today.stamp
         pageTitle(heading,x,94,c)
@@ -96,13 +97,13 @@ extension Board {
             glyph("close",w-51,y,c.quiet)
         }
         if count==0 {
-            let mid=(w+side)/2, y=(h+taskTop)/2
+            let mid=(w+side)/2, y=((mode=="quick" ? entryRect.minY:h)+taskTop)/2
             box(R(x:mid-38,y:y-76,width:76,height:76),c.tint,38)
             box(R(x:mid-23,y:y-61,width:46,height:46),c.soft,15)
             glyph(mode=="find" ? "search":"check",mid,y-38,c.accent)
             let empty=["all":"留一点空白给自己","today":"今天的事都完成了","star":"还没有标星的任务","done":"完成的任务会留在这里","list":"清单还是空的"]
             centered(mode=="find" ? "没有匹配的任务" : empty[scope]!,mid,y+22,16,c.text,.semibold)
-            centered(mode=="find" ? "试试其他关键词" : (scope=="star" ? "点一下任务右侧的星标" : "在上方输入任务，按回车创建"),mid,y+49,12,c.quiet,.regular)
+            centered(mode=="find" ? "试试其他关键词" : mode=="folder" ? "输入清单名称，按回车继续" : (scope=="star" ? "点一下任务右侧的星标" : "在底部输入任务，按回车创建"),mid,y+49,12,c.quiet,.regular)
         } else {
             let card=R(x:x,y:taskTop,width:w-x-30,height:CGFloat(min(rows,tasks.count))*56)
             box(card,skin == .pine ? .white:c.side,14)

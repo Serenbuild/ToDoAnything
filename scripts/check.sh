@@ -8,6 +8,7 @@ awk '/peak_bytes/ {split($3,p,"="); if(p[2]>peak) peak=p[2]} END {
  printf "Peak %.2f MiB (%d bytes)\n",peak/1048576,peak
  if(peak>10000000) print "::warning::Above the requested 10 MB budget"
 }' dist/ToDoAnything-memory.txt
+python3 tests/import_fixtures.py
 "$app" --measure --snapshot
 "$app" --measure --long-notes | tee -a dist/ToDoAnything-memory.txt
 awk '/^long_/ {split($3,p,"="); if(p[2]>peak) peak=p[2]} END {

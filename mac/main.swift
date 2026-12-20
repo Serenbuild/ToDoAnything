@@ -65,6 +65,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     @objc func upgrade(){board.checkUpdates()}
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+        if board?.importing?.busy==true {return .terminateCancel}
         if board?.updateOpen==true && board.updates.installing {return .terminateCancel}
         return .terminateNow
     }
@@ -191,6 +192,8 @@ final class App: NSObject, NSApplicationDelegate {
             b.displayIfNeeded()
         }
         autoreleasepool {
+            precondition(b.entryRect.minY>b.rowRect(b.rows-1).maxY && b.entryRect.maxY==b.h-25)
+            precondition(b.toastRect.maxY<b.entryRect.minY)
             precondition(abs(b.fields[0].frame.midY-b.entryRect.midY)<0.6)
             let item=b.tasks[2]
             context(2)
@@ -210,7 +213,7 @@ final class App: NSObject, NSApplicationDelegate {
             if snapshots {capture("MoreMenu")}
             b.popup!.close()
             b.listMenu(P(x:b.targetRect.midX,y:b.targetRect.midY))
-            precondition(b.popup!.choices.count==5)
+            precondition(b.popup!.choices.count==5 && b.popup!.frame.maxY<=b.entryRect.minY)
             b.popup!.close()
             let removed=b.tasks[0].str("id")
             context(0);b.popup!.activate(4)
@@ -237,6 +240,36 @@ final class App: NSObject, NSApplicationDelegate {
             b.updateClick(P(x:b.backRect.midX,y:b.backRect.midY))
             precondition(!b.updateOpen)
             b.leaveSettings();b.openTask(b.tasks[0]);capture("Editor");b.end()
+            let folder=URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("build")
+            let excel=Workbook(folder.appendingPathComponent("import.xlsx"))
+            try! excel.read()
+            let excelBatch=try! MSBatch.preview(excel.sheet,MSColumn.match(excel.sheet.header))
+            precondition(excelBatch.result.num("added")==3 && String(decoding:excelBatch.data,as:UTF8.self).contains("2024-01-01"))
+            let page=ImportPage(folder.appendingPathComponent("Microsoft To Do.csv"))
+            func waitForImport(){
+                let deadline=Date().addingTimeInterval(15)
+                while page.busy && Date()<deadline {RunLoop.current.run(until:Date().addingTimeInterval(0.025))}
+                precondition(!page.busy && page.failure.isEmpty,page.failure)
+            }
+            b.showSettings();b.importing=page;b.readSheet(page,0);waitForImport()
+            precondition(page.mapping.allSatisfy{$0>=0} && page.count==3 && page.batch.invalid==0)
+            precondition(page.batch.result.num("done")==1 && page.batch.result.num("duplicate")==1 && b.count==6)
+            capture("Import")
+            b.mapColumn(0,-1);waitForImport();precondition(page.count==0)
+            b.mapColumn(0,1);waitForImport();precondition(page.count==3)
+            b.applyMicrosoft();waitForImport()
+            precondition(page.finished && b.count==8 && b.counts[3]==1)
+            precondition(FileManager.default.fileExists(atPath:page.batch.result.str("backup")))
+            let task=b.tasks.first{$0.str("title")=="确认下周会议安排"}!
+            precondition(task.str("list")=="工作" && task.flag("star") && task.str("due")=="2026-12-25")
+            precondition(task.str("note").contains("议程, \"一月\"\n第二行") && task.str("note").contains("计划.pdf"))
+            let repeated=try! excelBatch.run(true)
+            precondition(repeated.num("added")==0 && repeated.num("duplicate")==3)
+            b.closeImport()
+            let bad=try! Sheet.csv(Data("Title,Due Date\nBad,2025-02-29".utf8))
+            let invalid=try! MSBatch.preview(bad,MSColumn.match(bad.header))
+            precondition(invalid.invalid==1 && invalid.result.num("added")==0)
+            print("Import checks passed: CSV, XLSX, column mapping, preview, invalid dates, backup, deduplication and notes")
         } else {
             b.start("quick")
             b.fields[0].stringValue="草稿"

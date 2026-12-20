@@ -17,6 +17,7 @@ final class Board: NSView, NSTextFieldDelegate {
     var quickTarget:String?
     lazy var updates=Updates(self)
     var updateOpen=false
+    var importing:ImportPage?
     lazy var quickField=NSTextField(frame:.zero)
     var inboxCount=0, colorRow=0
     var colorList:String?
@@ -31,7 +32,7 @@ final class Board: NSView, NSTextFieldDelegate {
     var focusIndex:Int?
     var w:CGFloat { bounds.width }
     var h:CGFloat { bounds.height }
-    var rows:Int { min(24,max(1,Int((h-taskTop-25)/56))) }
+    var rows:Int { min(24,max(1,Int((h-126-60-25)/56))) }
     var folderRows:Int { min(23,max(1,Int((h-380)/33)-1)) }
     var heading:String { scope == "list" ? list : names[scopes.firstIndex(of:scope) ?? 0] }
 
@@ -313,6 +314,7 @@ final class Board: NSView, NSTextFieldDelegate {
         let x=p.x,y=p.y
         if colorList != nil {pickColor(p);return}
         if y<26 {window?.performDrag(with:event);return}
+        if importing != nil {importClick(p);return}
         if settingsOpen {settingsClick(p);return}
         if settingsRect.contains(p) {showSettings();return}
         if mode=="edit" {
@@ -352,7 +354,7 @@ final class Board: NSView, NSTextFieldDelegate {
             else {window?.performDrag(with:event)}
             return
         }
-        if y<taskTop {
+        if entryRect.contains(p) || y<taskTop {
             if entryRect.contains(p) {
                 if mode=="quick" {
                     if x>w-73 {commit()}
@@ -360,7 +362,7 @@ final class Board: NSView, NSTextFieldDelegate {
                     else {window?.makeFirstResponder(fields.first)}
                 } else if abs(x-(w-51))<=17 {end()}
                 else if mode=="folder" && abs(x-(w-86))<=17 {commit()}
-            } else {window?.performDrag(with:event)}
+            } else if y<taskTop {window?.performDrag(with:event)}
             return
         }
         if event.modifierFlags.contains(.control) {taskMenu(at:p);return}
@@ -389,6 +391,7 @@ final class Board: NSView, NSTextFieldDelegate {
     override func keyDown(with event:NSEvent) {
         if colorList != nil {dismissColors();return}
         if settingsOpen {
+            if importing != nil {if event.keyCode==53 {closeImport()};return}
             if updateOpen {
                 if event.keyCode==53 && !updates.installing {updateOpen=false;needsDisplay=true}
                 return

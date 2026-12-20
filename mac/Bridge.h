@@ -10,6 +10,7 @@ static inline void reclaim_pages(void) {
     malloc_zone_pressure_relief(NULL, 0);
 }
 char *todo_request(const char *path, const char *input);
+char *todo_microsoft(const char *path, const void *bytes, size_t length, int apply);
 void todo_free(char *s);
 static inline unsigned long long footprint(int peak) {
     struct rusage_info_v4 usage = {0};

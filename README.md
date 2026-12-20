@@ -1,7 +1,7 @@
 <h1 align="center">ToDoAnything</h1>
 
 <p align="center">
-  <img alt="v0.4.0 preview" src="https://img.shields.io/badge/version-0.4.0_preview-d1244f?style=flat">
+  <img alt="v0.5.0 preview" src="https://img.shields.io/badge/version-0.5.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -24,7 +24,7 @@
 
 ### Type and press Return
 
-Start typing as soon as the window opens. **Return** saves the task and leaves the cursor ready for the next one. The menu on the right of the entry field sets the destination for consecutive entries. Selecting a sidebar view resets the destination.
+The quick-entry field stays at the bottom as you scroll. Start typing as soon as the window opens. **Return** saves the task and leaves the cursor ready for the next one. The menu on the right of the entry field sets the destination for consecutive entries. Selecting a sidebar view resets the destination.
 
 - All Tasks sends new tasks to the pinned Inbox (收件箱). It also shows previously unfiled tasks alongside any existing list named 收件箱, without rewriting records.
 - Select a list to add tasks there. Today sets the due date to today, and Important adds a star, even when you pick another destination from the menu.
@@ -63,6 +63,18 @@ Click the circle to complete, the star to prioritize or the title to edit the li
 | Select, edit, complete | ↑ ↓, Return, Space |
 | Leave the editor / undo last saved change | Esc / ⌘Z with empty task entry |
 
+### Import from Microsoft To Do
+
+Choose **… → 导入 Microsoft To Do** and open a CSV, TSV or unencrypted Excel .xlsx file with column names on its first row. Choose one worksheet at a time. Adjust the suggested column matches by clicking them. Check how many new tasks are complete, how many duplicates were found and whether any rows would be skipped.
+
+<img src="docs/images/import.png" width="812" alt="Preview of a Microsoft To Do spreadsheet with duplicate detection and editable column matching">
+
+- Task, list, status, importance and due date map to native fields. Lists with the same name merge. Missing names use a list ID suffix or the Inbox. Prefer YYYY-MM-DD or Excel dates. Year-last dates use month/day/year.
+- Steps, time details, reminders and attachment metadata are preserved in notes. The app does not schedule notifications, execute formulas or download attachments.
+- The first valid row per task ID wins. Existing edits and deletions survive repeat imports. Without an ID, the app matches list, title, due day, creation time and original note. Identical rows can merge.
+- Preview leaves tasks untouched. Confirmation creates a private plaintext `Before-ToDo-*.todoarchive` beside the database before inserting new rows in one transaction. Merging that backup does not remove new tasks. Folder sync includes imported tasks when enabled.
+- Files are processed locally. Limits include 16 MiB per file, 25,000 tasks, 128 columns and 400,000 cells per sheet. Convert .xls to .xlsx or UTF-8 CSV first.
+
 ### In-app updates
 
 If you have 0.3.1 or earlier, quit the app and drag the new copy from the disk image into a writable Applications folder once. Launch it there. Open **Settings → App Updates** (设置 → 应用更新) or choose **Check for Updates** (检查更新) in the top-right menu.
@@ -93,4 +105,4 @@ bash scripts/build.sh
 bash scripts/check.sh
 ```
 
-The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises consecutive entries, editing, list colors, themes, sound selection, 256 tasks, paging, search and a folder round trip. A second process tests scrolling and editing 512 tasks with 15,000-byte notes. The app reads short previews and checks the revision before fetching the full note for an edit. Screenshots and the isolated DMG upgrade, rollback and relaunch tests run separately. The update tests use simulated GitHub responses with the actual disk image. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.
+The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises consecutive entries, editing, list colors, themes, sound selection, 256 tasks, paging, search and a folder round trip. A second process tests scrolling and editing 512 tasks with 15,000-byte notes. The app reads short previews and checks the revision before fetching the full note for an edit. Spreadsheet import, screenshots and the isolated DMG upgrade, rollback and relaunch tests run separately. The update tests use simulated GitHub responses with the actual disk image. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.

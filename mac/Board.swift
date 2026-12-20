@@ -354,15 +354,14 @@ final class Board: NSView, NSTextFieldDelegate {
             else {window?.performDrag(with:event)}
             return
         }
-        if entryRect.contains(p) || y<taskTop {
-            if entryRect.contains(p) {
-                if mode=="quick" {
-                    if x>w-73 {commit()}
-                    else if targetRect.contains(p) {listMenu(p)}
-                    else {window?.makeFirstResponder(fields.first)}
-                } else if abs(x-(w-51))<=17 {end()}
-                else if mode=="folder" && abs(x-(w-86))<=17 {commit()}
-            } else if y<taskTop {window?.performDrag(with:event)}
+        if y<taskTop && !entryRect.contains(p) {window?.performDrag(with:event);return}
+        if entryRect.contains(p) {
+            if mode=="quick" {
+                if x>w-73 {commit()}
+                else if targetRect.contains(p) {listMenu(p)}
+                else {window?.makeFirstResponder(fields.first)}
+            } else if abs(x-(w-51))<=17 {end()}
+            else if mode=="folder" && abs(x-(w-86))<=17 {commit()}
             return
         }
         if event.modifierFlags.contains(.control) {taskMenu(at:p);return}

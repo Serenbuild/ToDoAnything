@@ -24,14 +24,14 @@ final class Popup:NSView {
     func row(_ i:Int)->R {
         R(x:card.minX+7,y:card.minY+8+CGFloat(i-offset)*pitch,width:width-14,height:pitch)
     }
-    init(_ owner:Board,_ entries:[Choice],at point:P,width:CGFloat,index:Int=0) {
+    init(_ owner:Board,_ entries:[Choice],at point:P,width:CGFloat,index:Int=0,above:Bool=false) {
         let pitch=Self.rowPitch
         choices=entries;self.width=width
-        let available=owner.mode=="quick" && point.y<0 ? owner.entryRect.minY-56:owner.h-74
+        let available=above ? point.y-47:owner.h-74
         capacity=max(1,min(entries.count,Int(available/pitch)))
         let height=CGFloat(capacity)*pitch+16
         let x=min(max(12,point.x),owner.w-width-12)
-        let anchor=point.y<0 ? -point.y-height:point.y
+        let anchor=above ? point.y-height:point.y
         let y=min(max(30,anchor),owner.h-height-14)
         // The backing surface covers only the card and its shadow, also on Retina.
         super.init(frame:R(x:floor(x)-6,y:floor(y)-6,width:width+12,height:height+15))
@@ -118,10 +118,10 @@ final class Popup:NSView {
 }
 
 extension Board {
-    func present(_ entries:[Choice],at point:P,width:CGFloat,index:Int=0) {
+    func present(_ entries:[Choice],at point:P,width:CGFloat,index:Int=0,above:Bool=false) {
         popup?.close()
         dismissColors()
-        let panel=Popup(self,entries,at:point,width:width,index:index)
+        let panel=Popup(self,entries,at:point,width:width,index:index,above:above)
         popup=panel
         addSubview(panel)
         window?.makeFirstResponder(panel)
@@ -149,7 +149,8 @@ extension Board {
         let current=mode=="edit" ? listName(fields[1].stringValue) : targetName
         let all=[inboxName]+names
         let entries=all.map {name in Choice(name,"list",name==current ? "✓":""){$0.fillList(name)}}
-        present(entries,at:P(x:w-251,y:mode=="quick" ? -(entryRect.minY-9):p.y+17),width:220,index:all.firstIndex(of:current) ?? 0)
+        present(entries,at:P(x:w-251,y:mode=="quick" ? entryRect.minY-9:p.y+17),
+                width:220,index:all.firstIndex(of:current) ?? 0,above:mode=="quick")
     }
     func taskMenu(at p:P) {
         guard !settingsOpen,mode != "edit",let i=tasks.prefix(rows).indices.first(where:{rowRect($0).contains(p)}) else {return}

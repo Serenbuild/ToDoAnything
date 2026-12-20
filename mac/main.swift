@@ -58,7 +58,9 @@ final class App: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
         DispatchQueue.main.async {reclaim_pages()}
         if measuring {
-            DispatchQueue.main.asyncAfter(deadline:.now()+0.45){self.exercise()}
+            // The snapshot harness pumps the run loop while import jobs return to the main queue.
+            // Start it outside a main-queue work item so that queue can be drained.
+            Timer.scheduledTimer(withTimeInterval:0.45,repeats:false){_ in self.exercise()}
         } else if let path=UserDefaults.standard.string(forKey:"syncDirectory") {
             board.mirror.connect(URL(fileURLWithPath:path))
         }
@@ -245,10 +247,17 @@ final class App: NSObject, NSApplicationDelegate {
             try! excel.read()
             let excelBatch=try! MSBatch.preview(excel.sheet,MSColumn.match(excel.sheet.header))
             precondition(excelBatch.result.num("added")==3 && String(decoding:excelBatch.data,as:UTF8.self).contains("2024-01-01"))
+            let multi=Workbook(folder.deletingLastPathComponent().appendingPathComponent("tests/multisheet.xlsx"))
+            try! multi.read(1)
+            let second=try! MSBatch.preview(multi.sheet,MSColumn.match(multi.sheet.header))
+            precondition(multi.names==["说明","任务明细"] && second.result.num("added")==3)
+            precondition(String(decoding:second.data,as:UTF8.self).contains("2026-12-25 13:30:00"))
+            print("Import checks passed: two Excel formats and selected worksheet");fflush(stdout)
             let page=ImportPage(folder.appendingPathComponent("Microsoft To Do.csv"))
             func waitForImport(){
                 let deadline=Date().addingTimeInterval(15)
                 while page.busy && Date()<deadline {RunLoop.current.run(until:Date().addingTimeInterval(0.025))}
+                print("Import preview",page.busy,page.count,page.batch.invalid,page.failure);fflush(stdout)
                 precondition(!page.busy && page.failure.isEmpty,page.failure)
             }
             b.showSettings();b.importing=page;b.readSheet(page,0);waitForImport()

@@ -5,7 +5,7 @@ func rejects(_ expected:String,_ action:()throws->Void) {
     catch {precondition(error.localizedDescription.contains(expected),error.localizedDescription)}
 }
 func runTests()throws {
-    let old=AppVersion("0.3.1")!
+    let old=AppVersion("0.4.0")!
     precondition(AppVersion("0.10.0")! > AppVersion("0.9.9")!)
     for invalid in ["1.2","0.4.0-beta","-1.1.1","1.0.0/..","a.b.c"] {precondition(AppVersion(invalid)==nil)}
     let fm=FileManager.default, job=UpdateJob()
@@ -62,7 +62,7 @@ func runTests()throws {
     precondition(upgraded.version==current && upgraded.build==target.build)
     try update.rollback()
     let previous=try UpdateBundle(installed)
-    precondition(previous.version==old && previous.build==4)
+    precondition(previous.version==old && previous.build==5)
     try update.exchange()
     rejects("更高版本"){_=try job.prepare(installed:installed,local:image,expected:hash)}
     let config=NSWorkspace.OpenConfiguration()

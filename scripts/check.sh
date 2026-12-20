@@ -20,8 +20,8 @@ sandbox="build/upgrade test"
 mkdir -p "$sandbox"
 installed="$sandbox/ToDoAnything.app"
 ditto build/ToDoAnything.app "$installed"
-plutil -replace CFBundleShortVersionString -string 0.3.1 "$installed/Contents/Info.plist"
-plutil -replace CFBundleVersion -string 4 "$installed/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string 0.4.0 "$installed/Contents/Info.plist"
+plutil -replace CFBundleVersion -string 5 "$installed/Contents/Info.plist"
 codesign --force --sign - "$installed"
 xcrun swiftc -D UPDATE_TESTS -swift-version 5 -import-objc-header mac/Bridge.h mac/UpdateEngine.swift mac/UpdateInstall.swift tests/update/main.swift -o build/test-updates
 version=$(plutil -extract CFBundleShortVersionString raw mac/Info.plist)

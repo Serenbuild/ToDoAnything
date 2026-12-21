@@ -1,0 +1,33 @@
+name: Publish verified preview artifact
+on:
+  push:
+    branches: ['release-assets/v0.5.0-preview']
+    paths: ['.github/workflows/publish-preview-artifact.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified CI output
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh run view 50566544614 --json conclusion,headSha --jq '.conclusion + ":" + .headSha')" = 'success:fc4b7ba1b30e313a3065bd9930921b2ac7dadcde'
+          gh run download 50566544614 --name ToDoAnything-macOS-arm64 --dir artifact
+          mkdir release
+          mapfile -d '' files < <(find artifact -type f -iname '*.dmg' -print0)
+          test "${#files[@]}" = 1
+          cp "${files[0]}" release/ToDoAnything-0.5.0-preview-arm64.dmg
+          (cd release && sha256sum *.dmg > SHA256SUMS.txt)
+      - name: Publish preview release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.5.0-preview >/dev/null 2>&1; then echo 'Release already exists; no overwrite'; exit 1; fi
+          gh release create v0.5.0-preview --target fc4b7ba1b30e313a3065bd9930921b2ac7dadcde --title 'ToDoAnything 0.5.0 Preview (Apple Silicon)' --prerelease --draft --notes 'Development preview from the successful macOS workflow run 50566544614. Includes Microsoft To Do import preview. macOS 13+ on Apple Silicon. Back up tasks before importing or updating; not a production stability guarantee. DMG is a development build; Apple notarization is not claimed.' release/*
+          gh release edit v0.5.0-preview --draft=false

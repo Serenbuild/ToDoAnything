@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml"><img alt="Mac CI" src="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Serenbuild/ToDoAnything/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Serenbuild/ToDoAnything?include_prereleases&amp;style=flat&amp;label=release"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat"></a>
   <img alt="Source version 0.3.0 preview" src="https://img.shields.io/badge/source-0.3.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">

@@ -25,7 +25,9 @@
   <sub>Running on macOS with sample tasks</sub>
 </p>
 
-> The English interface is new in 0.6.0. The latest published build, 0.5.0 preview, is in Chinese only, so [build from source](#build-and-verify) to use English until 0.6.0 is released.
+**[⬇ Download ToDoAnything 0.6.0 Preview (DMG, Apple Silicon)](https://github.com/Serenbuild/ToDoAnything/releases/download/v0.6.0-preview/ToDoAnything-0.6.0-preview-arm64.dmg)** · [Checksums and release notes](https://github.com/Serenbuild/ToDoAnything/releases/tag/v0.6.0-preview)
+
+> A development preview, not notarized by Apple. If macOS blocks the first launch and you trust the download, allow it under **System Settings → Privacy & Security → Open Anyway**.
 
 ### Language
 

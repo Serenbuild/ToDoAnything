@@ -25,7 +25,9 @@
   <sub>macOS 实际运行截图 · 示例任务</sub>
 </p>
 
-> 中英双语界面从 0.6.0 开始提供。目前已发布的最新安装包是 0.5.0 预览版，只有中文界面。0.6.0 发布前，需要英文界面请从源码构建。
+**[⬇ 下载 ToDoAnything 0.6.0 预览版（DMG，Apple Silicon）](https://github.com/Serenbuild/ToDoAnything/releases/download/v0.6.0-preview/ToDoAnything-0.6.0-preview-arm64.dmg)** · [校验值与发布说明](https://github.com/Serenbuild/ToDoAnything/releases/tag/v0.6.0-preview)
+
+> 这是开发预览版，未做 Apple 公证。首次打开若被 macOS 拦截，确认下载来源可信后，在 **系统设置 → 隐私与安全性** 中点 **仍要打开**。
 
 ### 界面语言
 

@@ -1,6 +1,7 @@
 """Synthetic Microsoft To Do tables for the isolated macOS smoke test."""
 import csv
 import pathlib
+import sys
 import zipfile
 from xml.sax.saxutils import escape
 
@@ -12,12 +13,22 @@ rows = [
     ["生活", "整理照片", "completed", "normal", "", "", "", "2026-12-11", "", "", "", "L2", "id2"],
     ["阅读", "借阅新书", "notStarted", "low", "", "", "", "", "", "", "", "L3", "id3"],
 ]
+if "--english" in sys.argv:
+    header = ["List", "Task", "Status", "Importance", "Due Date", "Reminder", "Created", "Completed Date",
+              "Steps", "Notes", "Attachments", "List ID", "Task ID"]
+    rows = [
+        ["Work", "Confirm next week's meeting", "notStarted", "high", "2026-12-25", "2026-12-24 08:00",
+         "2026-12-15", "", "☑ Confirm the time\n☐ Send invites", 'Agenda, "January"\nSecond line', "plan.pdf", "L1", "id1"],
+        ["Home", "Sort photos", "completed", "normal", "", "", "", "2026-12-11", "", "", "", "L2", "id2"],
+        ["Reading", "Borrow a new book", "notStarted", "low", "", "", "", "", "", "", "", "L3", "id3"],
+    ]
+shared = rows[0][0]
 with (root / "Microsoft To Do.csv").open("w", encoding="utf-8-sig", newline="") as f:
     csv.writer(f).writerows([header, *rows, rows[0]])
 with zipfile.ZipFile(root / "import.xlsx", "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("xl/workbook.xml", '<workbook xmlns:r="urn:relationships"><sheets><sheet name="任务" r:id="rId1"/></sheets></workbook>')
     z.writestr("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
-    z.writestr("xl/sharedStrings.xml", '<sst><si><r><t>工</t></r><r><t>作</t></r></si></sst>')
+    z.writestr("xl/sharedStrings.xml", f"<sst><si><r><t>{shared[0]}</t></r><r><t>{shared[1:]}</t></r></si></sst>")
     document = ["<worksheet><sheetData>"]
     for i, row in enumerate([header, *rows], 1):
         document.append("<row>")

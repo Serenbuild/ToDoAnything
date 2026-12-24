@@ -4,7 +4,7 @@
   <a href="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml"><img alt="Mac CI" src="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Serenbuild/ToDoAnything/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Serenbuild/ToDoAnything?include_prereleases&amp;style=flat&amp;label=release"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat"></a>
-  <img alt="v0.5.0 preview" src="https://img.shields.io/badge/version-0.5.0_preview-d1244f?style=flat">
+  <img alt="Source version 0.6.0 preview" src="https://img.shields.io/badge/source-0.6.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -24,6 +24,12 @@
   <br>
   <sub>macOS 实际运行截图 · 示例任务</sub>
 </p>
+
+> 中英双语界面从 0.6.0 开始提供。目前已发布的最新安装包是 0.5.0 预览版，只有中文界面。0.6.0 发布前，需要英文界面请从源码构建。
+
+### 界面语言
+
+首次启动跟随系统语言：中文系统显示中文，其他系统显示英文。在 **设置** 页顶部可随时切换 **中文** / **English**，立即生效并保存在这台 Mac 上。任务、清单名和备注不会被翻译，只有内置的「收件箱」名称随语言变化。
 
 ### 打开就能记
 

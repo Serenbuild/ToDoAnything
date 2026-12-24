@@ -29,4 +29,5 @@ jobs:
             dist/*.dmg
             dist/*-memory.txt
             dist/*.png
+            dist/en/*.png
           if-no-files-found: warn

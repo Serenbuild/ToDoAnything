@@ -5,7 +5,7 @@ final class Board: NSView, NSTextFieldDelegate {
     override var acceptsFirstResponder: Bool { true }
     let mirror = Mirror()
     let scopes = ["all","today","star","done"]
-    let names = ["全部待办","今天","重要","已完成"]
+    var names:[String] {[tr("全部待办","All Tasks"),tr("今天","Today"),tr("重要","Important"),tr("已完成","Completed")]}
     let side:CGFloat = 198
     var scope = "all", list = "", search = ""
     var offset = 0, listOffset = 0, count = 0, selected = -1
@@ -34,7 +34,7 @@ final class Board: NSView, NSTextFieldDelegate {
     var h:CGFloat { bounds.height }
     var rows:Int { min(24,max(1,Int((h-126-60-25)/56))) }
     var folderRows:Int { min(23,max(1,Int((h-380)/33)-1)) }
-    var heading:String { scope == "list" ? list : names[scopes.firstIndex(of:scope) ?? 0] }
+    var heading:String { scope == "list" ? displayName(list) : names[scopes.firstIndex(of:scope) ?? 0] }
 
     func load(reset:Bool = false) {
         if reset { offset=0; selected = -1 }
@@ -103,23 +103,24 @@ final class Board: NSView, NSTextFieldDelegate {
 
     func drawEditor(_ c:Ink) {
         let x=side+32
-        label(draft.str("id").isEmpty ? "新建任务" : "编辑任务",x,42,22,c.text,.bold)
+        label(draft.str("id").isEmpty ? tr("新建任务","New Task") : tr("编辑任务","Edit Task"),x,42,22,c.text,.bold)
         glyph("close",w-42,43,c.quiet)
-        for (i,name) in ["任务","清单","截止日期","备注"].enumerated() {
+        for (i,name) in [tr("任务","Task"),tr("清单","List"),tr("截止日期","Due date"),tr("备注","Notes")].enumerated() {
             let y=CGFloat(i)*65+83
             label(name,x,y,12,c.quiet,.medium)
             box(R(x:x,y:y+13,width:w-x-31,height:35),c.side,8)
             box(R(x:x,y:y+13,width:w-x-31,height:35),c.rule,8,stroke:1)
         }
-        label("选取清单  ⌄",w-42,148,12,c.accent,.medium,120,right:true)
-        for (i,s) in ["今天","明天","清除"].enumerated() {label(s,x+97+CGFloat(i)*54,213,12,c.accent,.medium)}
+        label(tr("选取清单  ⌄","Choose list  ⌄"),w-42,148,12,c.accent,.medium,120,right:true)
+        for (i,s) in [tr("今天","Today"),tr("明天","Tomorrow"),tr("清除","Clear")].enumerated() {label(s,x+97+CGFloat(i)*datePitch,213,12,c.accent,.medium)}
         label(message,x,h-83,12,c.coral,.regular,w-x-25)
-        if !draft.str("id").isEmpty {label("删除任务",x,h-44,13,c.coral)}
+        if !draft.str("id").isEmpty {label(tr("删除任务","Delete task"),x,h-44,13,c.coral)}
         glyph("star",w-239,h-44,draft.flag("star") ? c.sun : c.quiet,solid:draft.flag("star"))
-        label("取消",w-186,h-44,13,c.quiet)
+        label(tr("取消","Cancel"),w-186,h-44,13,c.quiet)
         box(R(x:w-120,y:h-62,width:89,height:36),c.accent,9)
-        label("保存",w-89,h-44,13,c.onAccent,.semibold)
+        centered(tr("保存","Save"),w-75.5,h-44,13,c.onAccent,.semibold)
     }
+    var datePitch:CGFloat {language == .english ? 70:54}
     func positionFields() {
         for (i,f) in fields.enumerated() {
             let lineHeight=ceil(f.intrinsicContentSize.height)
@@ -154,9 +155,7 @@ final class Board: NSView, NSTextFieldDelegate {
         if !mode.isEmpty {clearFields()}
         mode=kind
         draft=task
-        let hints = kind=="edit" ? ["要做什么？","输入清单名称","YYYY-MM-DD","添加备注"] :
-            [kind=="find" ? "搜索当前视图" : kind=="folder" ? "新清单名称" : "添加任务，按回车创建"]
-        for (i,hint) in hints.enumerated() {
+        for (i,hint) in fieldHints(kind).enumerated() {
             let field=kind=="quick" ? quickField:NSTextField(frame:.zero)
             field.placeholderString=hint
             field.isBordered=false;field.drawsBackground=false
@@ -169,7 +168,7 @@ final class Board: NSView, NSTextFieldDelegate {
             if kind=="quick" {styleQuickField()}
             if kind=="edit" {
                 let value=task.str(["title","list","due","note"][i])
-                field.stringValue=i==1 ? listName(value) : value
+                field.stringValue=i==1 ? displayName(value) : value
             }
             fields.append(field);addSubview(field)
         }
@@ -177,8 +176,28 @@ final class Board: NSView, NSTextFieldDelegate {
         positionFields()
         window?.makeFirstResponder(fields[0]);needsDisplay=true
     }
+    func fieldHints(_ kind:String)->[String] {
+        if kind=="edit" {return [tr("要做什么？","What needs doing?"),tr("输入清单名称","List name"),"YYYY-MM-DD",tr("添加备注","Add notes")]}
+        if kind=="find" {return [tr("搜索当前视图","Search this view")]}
+        if kind=="folder" {return [tr("新清单名称","New list name")]}
+        return [tr("添加任务，按回车创建","Add a task, then press Return")]
+    }
+    // Switches in place: open drafts keep their text and stored data is never rewritten.
+    func useLanguage(_ value:Language) {
+        guard value != language else {return}
+        let shownList=mode=="edit" ? storedList(fields[1].stringValue,original:draft.str("list")) : nil
+        language=value
+        if !measuring {UserDefaults.standard.set(value.rawValue,forKey:"language")}
+        if case .failed=updates.phase {updates.phase = .idle}
+        updates.hint="";message=""
+        if let stored=shownList {fields[1].stringValue=displayName(stored)}
+        for (field,hint) in zip(fields,fieldHints(mode)) {field.placeholderString=hint}
+        if mode=="quick" {styleQuickField()}
+        (NSApp.delegate as? App)?.buildMenu()
+        needsDisplay=true
+    }
     func styleQuickField() {
-        quickField.placeholderAttributedString=NSAttributedString(string:"添加任务，按回车创建",
+        quickField.placeholderAttributedString=NSAttributedString(string:fieldHints("quick")[0],
             attributes:[.foregroundColor:ink.quiet,.font:boardFont(13,.regular)])
     }
     func controlTextDidBeginEditing(_ obj:Notification) {
@@ -225,7 +244,7 @@ final class Board: NSView, NSTextFieldDelegate {
         if quick && scope=="done" {scope="all"}
         load(reset:quick)
         if quick && !tasks.prefix(rows).contains(where:{$0.str("id")==saved.str("id")}) {
-            message="已添加到「" + targetName + "」"
+            message=tr("已添加到「","Added to “")+displayName(targetName)+tr("」","”")
         }
         return true
     }
@@ -233,17 +252,18 @@ final class Board: NSView, NSTextFieldDelegate {
         guard !fields.isEmpty else {return}
         let title=fields[0].stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
         if title.isEmpty {
-            if mode != "quick" {message="请先输入名称";needsDisplay=true}
+            if mode != "quick" {message=tr("请先输入名称","Enter a name first");needsDisplay=true}
             return
         }
         if mode=="folder" {
-            var t=newTask();t["list"]=title
+            var t=newTask();t["list"]=storedList(title,original:"")
             start("edit",t);return
         }
         var t=mode=="edit" ? draft : newTask()
         t["title"]=title
         if mode=="edit" {
             for (i,k) in ["list","due","note"].enumerated() {t[k]=fields[i+1].stringValue.trimmingCharacters(in:.whitespacesAndNewlines)}
+            t["list"]=storedList(t.str("list"),original:draft.str("list"))
         }
         let old=t.str("id").isEmpty ? nil : original
         if mode=="quick" {
@@ -294,7 +314,7 @@ final class Board: NSView, NSTextFieldDelegate {
         load(reset:true)
     }
     func fillList(_ name:String) {
-        if mode=="edit" {fields[1].stringValue=name}
+        if mode=="edit" {fields[1].stringValue=displayName(name)}
         else if mode=="quick" {
             if scope=="list" {choose("list",name)}
             else {
@@ -320,8 +340,8 @@ final class Board: NSView, NSTextFieldDelegate {
         if mode=="edit" {
             if y<64 && x>w-70 {end()}
             if y>133 && y<161 && x>w-140 {listMenu(p);return}
-            if y>196 && y<227 && x>side+119 && x<side+283 {
-                let i=Int((x-side-119)/54);fields[2].stringValue=i>=2 ? "" : day(i)
+            if y>196 && y<227 && x>side+119 && x<side+121+3*datePitch {
+                let i=Int((x-side-119)/datePitch);fields[2].stringValue=i>=2 ? "" : day(i)
             }
             if abs(y-(h-44))<22 {
                 if x>w-133 {commit()}

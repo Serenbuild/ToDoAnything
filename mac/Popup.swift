@@ -1,10 +1,10 @@
 import AppKit
 
 struct Choice {
-    let title:String, icon:String, hint:String
+    let title:String, icon:String, hint:String, list:String
     let action:(Board)->Void
-    init(_ title:String,_ icon:String,_ hint:String="",_ action:@escaping (Board)->Void) {
-        self.title=title;self.icon=icon;self.hint=hint;self.action=action
+    init(_ title:String,_ icon:String,_ hint:String="",list:String="",_ action:@escaping (Board)->Void) {
+        self.title=title;self.icon=icon;self.hint=hint;self.list=list;self.action=action
     }
 }
 
@@ -104,7 +104,7 @@ final class Popup:NSView {
             let danger=item.icon=="trash", active=hot==i
             let color=danger ? c.coral : (active ? c.accent:c.text)
             if active {box(rect.insetBy(dx:0,dy:1),danger ? c.coral.withAlphaComponent(0.1):c.tint,8)}
-            if item.icon=="list" {glyph("list",rect.minX+17,y,b.tag(item.title).color)}
+            if item.icon=="list" {glyph("list",rect.minX+17,y,b.tag(item.list).color)}
             else {glyph(item.icon,rect.minX+17,y,danger ? c.coral:c.accent)}
             let extra:CGFloat=item.hint.isEmpty ? 0:48
             label(item.title,rect.minX+36,y,13,color,.medium,rect.width-48-extra)
@@ -127,28 +127,28 @@ extension Board {
         window?.makeFirstResponder(panel)
     }
     func menuAt(_ p:P) {
-        var actions=[Choice("设置","settings","⌘ ,"){$0.showSettings()},
-                     Choice("检查更新","sync"){$0.checkUpdates()},
-                     Choice("新建任务","plus"){$0.detail()},
-                     Choice("新建清单","folder","⇧⌘N"){$0.folderAction()}]
-        if undoTask != nil {actions.append(Choice("撤销上一步","undo","⌘ Z"){$0.undoLast()})}
+        var actions=[Choice(tr("设置","Settings"),"settings","⌘ ,"){$0.showSettings()},
+                     Choice(tr("检查更新","Check for Updates"),"sync"){$0.checkUpdates()},
+                     Choice(tr("新建任务","New Task"),"plus"){$0.detail()},
+                     Choice(tr("新建清单","New List"),"folder","⇧⌘N"){$0.folderAction()}]
+        if undoTask != nil {actions.append(Choice(tr("撤销上一步","Undo"),"undo","⌘ Z"){$0.undoLast()})}
         if mirror.folder==nil {
-            actions.append(Choice("启用 iCloud Drive / 文件夹同步","sync"){$0.enable()})
+            actions.append(Choice(tr("启用 iCloud Drive / 文件夹同步","Turn on iCloud / folder sync"),"sync"){$0.enable()})
         } else {
-            actions += [Choice("立即同步","sync"){$0.syncNow()},
-                        Choice("在访达中显示同步文件夹","folder"){$0.reveal()},
-                        Choice("停用同步，保留本机数据","close"){$0.disable()}]
+            actions += [Choice(tr("立即同步","Sync Now"),"sync"){$0.syncNow()},
+                        Choice(tr("在访达中显示同步文件夹","Show sync folder in Finder"),"folder"){$0.reveal()},
+                        Choice(tr("停用同步，保留本机数据","Stop syncing, keep local data"),"close"){$0.disable()}]
         }
-        actions += [Choice("导入 Microsoft To Do","import"){$0.chooseMicrosoftFile()},
-                    Choice("导出本地备份","export"){$0.backup()},Choice("合并备份","import"){$0.restore()}]
+        actions += [Choice(tr("导入 Microsoft To Do","Import from Microsoft To Do"),"import"){$0.chooseMicrosoftFile()},
+                    Choice(tr("导出本地备份","Export Backup"),"export"){$0.backup()},Choice(tr("合并备份","Merge Backup"),"import"){$0.restore()}]
         present(actions,at:P(x:w-292,y:57),width:262)
     }
     func listMenu(_ p:P) {
         let response=call(["cmd":"listNames"])
         guard let names=response["names"] as? [String] else {message=response.str("error");needsDisplay=true;return}
-        let current=mode=="edit" ? listName(fields[1].stringValue) : targetName
+        let current=mode=="edit" ? listName(storedList(fields[1].stringValue,original:draft.str("list"))) : targetName
         let all=[inboxName]+names
-        let entries=all.map {name in Choice(name,"list",name==current ? "✓":""){$0.fillList(name)}}
+        let entries=all.map {name in Choice(displayName(name),"list",name==current ? "✓":"",list:name){$0.fillList(name)}}
         present(entries,at:P(x:w-251,y:mode=="quick" ? entryRect.minY-9:p.y+17),
                 width:220,index:all.firstIndex(of:current) ?? 0,above:mode=="quick")
     }
@@ -157,11 +157,11 @@ extension Board {
         // Capture the task and revision, not an index that could change during a sync.
         let t=tasks[i]
         let actions=[
-            Choice(t.flag("pinned") ? "取消置顶":"置顶","pin"){$0.toggle("pinned",t)},
-            Choice(t.flag("done") ? "恢复待办":"标记完成","done"){$0.toggle("done",t)},
-            Choice(t.flag("star") ? "取消重要":"标为重要","star"){$0.toggle("star",t)},
-            Choice("编辑任务","edit"){$0.openTask(t)},
-            Choice("删除任务","trash"){$0.toggle("deleted",t)}
+            Choice(t.flag("pinned") ? tr("取消置顶","Unpin"):tr("置顶","Pin"),"pin"){$0.toggle("pinned",t)},
+            Choice(t.flag("done") ? tr("恢复待办","Reopen"):tr("标记完成","Mark as done"),"done"){$0.toggle("done",t)},
+            Choice(t.flag("star") ? tr("取消重要","Remove star"):tr("标为重要","Add star"),"star"){$0.toggle("star",t)},
+            Choice(tr("编辑任务","Edit Task"),"edit"){$0.openTask(t)},
+            Choice(tr("删除任务","Delete Task"),"trash"){$0.toggle("deleted",t)}
         ]
         present(actions,at:P(x:p.x+3,y:p.y+3),width:174)
     }
@@ -180,9 +180,9 @@ extension Board {
         box(r.offsetBy(dx:0,dy:3),NSColor.black.withAlphaComponent(0.08),13)
         box(r,c.text,13)
         glyph("trash",r.minX+22,r.midY,c.bg)
-        label("已删除",r.minX+40,r.midY,13,c.bg,.medium)
+        label(tr("已删除","Deleted"),r.minX+40,r.midY,13,c.bg,.medium)
         box(R(x:r.minX+98,y:r.minY+12,width:1,height:18),c.bg.withAlphaComponent(0.28))
-        label("撤销",r.minX+115,r.midY,13,c.bg,.semibold)
+        label(tr("撤销","Undo"),r.minX+115,r.midY,13,c.bg,.semibold)
         label("⌘ Z",r.maxX-15,r.midY,11,c.bg.withAlphaComponent(0.82),.medium,40,right:true)
     }
 }

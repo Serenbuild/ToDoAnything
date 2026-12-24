@@ -10,6 +10,8 @@ awk '/peak_bytes/ {split($3,p,"="); if(p[2]>peak) peak=p[2]} END {
 }' dist/ToDoAnything-memory.txt
 python3 tests/import_fixtures.py
 "$app" --measure --snapshot
+python3 tests/import_fixtures.py --english
+"$app" --measure --snapshot --english
 "$app" --measure --long-notes | tee -a dist/ToDoAnything-memory.txt
 awk '/^long_/ {split($3,p,"="); if(p[2]>peak) peak=p[2]} END {
  if(!peak) exit 1
@@ -23,7 +25,7 @@ ditto build/ToDoAnything.app "$installed"
 plutil -replace CFBundleShortVersionString -string 0.4.0 "$installed/Contents/Info.plist"
 plutil -replace CFBundleVersion -string 5 "$installed/Contents/Info.plist"
 codesign --force --sign - "$installed"
-xcrun swiftc -D UPDATE_TESTS -swift-version 5 -import-objc-header mac/Bridge.h mac/UpdateEngine.swift mac/UpdateInstall.swift tests/update/main.swift -o build/test-updates
+xcrun swiftc -D UPDATE_TESTS -swift-version 5 -import-objc-header mac/Bridge.h mac/Language.swift mac/UpdateEngine.swift mac/UpdateInstall.swift tests/update/main.swift -o build/test-updates
 version=$(plutil -extract CFBundleShortVersionString raw mac/Info.plist)
 build/test-updates "dist/ToDoAnything-$version-preview-$(uname -m).dmg"
 

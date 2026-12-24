@@ -11,10 +11,10 @@ enum Skin: String, CaseIterable {
     case rose, parasol, monochrome, pine
     var title:String {
         switch self {
-        case .rose: return "玫瑰轻语"
-        case .parasol: return "晴光漫野"
-        case .monochrome: return "月下墨影"
-        case .pine: return "松林清泉"
+        case .rose: return tr("玫瑰轻语","Rose Whisper")
+        case .parasol: return tr("晴光漫野","Fields of Light")
+        case .monochrome: return tr("月下墨影","Moonlit Ink")
+        case .pine: return tr("松林清泉","Pine Spring")
         }
     }
     var palette:Ink {

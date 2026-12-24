@@ -4,7 +4,7 @@
   <a href="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml"><img alt="Mac CI" src="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Serenbuild/ToDoAnything/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Serenbuild/ToDoAnything?include_prereleases&amp;style=flat&amp;label=release"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat"></a>
-  <img alt="v0.5.0 preview" src="https://img.shields.io/badge/version-0.5.0_preview-d1244f?style=flat">
+  <img alt="Source version 0.6.0 preview" src="https://img.shields.io/badge/source-0.6.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -20,31 +20,37 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/task-board.png" width="812" alt="ToDoAnything showing lists, starred tasks and due dates in the All Tasks view">
+  <img src="docs/images/en/task-board.png" width="812" alt="ToDoAnything showing lists, starred tasks and due dates in the All Tasks view">
   <br>
-  <sub>Running on macOS with sample tasks · The interface is currently in Simplified Chinese.</sub>
+  <sub>Running on macOS with sample tasks</sub>
 </p>
+
+> The English interface is new in 0.6.0. The latest published build, 0.5.0 preview, is in Chinese only, so [build from source](#build-and-verify) to use English until 0.6.0 is released.
+
+### Language
+
+On first launch the app follows your system: Chinese for Chinese systems, English otherwise. Switch between **中文** and **English** at the top of **Settings**. The change applies immediately and stays on this Mac. Your tasks, list names and notes are never translated. Only the built-in Inbox label follows the language.
 
 ### Type and press Return
 
 The quick-entry field stays at the bottom as you scroll. Start typing as soon as the window opens. **Return** saves the task and leaves the cursor ready for the next one. The menu on the right of the entry field sets the destination for consecutive entries. Selecting a sidebar view resets the destination.
 
-- All Tasks sends new tasks to the pinned Inbox (收件箱). It also shows previously unfiled tasks alongside any existing list named 收件箱, without rewriting records.
+- All Tasks sends new tasks to the pinned Inbox. It also shows previously unfiled tasks alongside any existing list named 收件箱 (the stored name of the Inbox), without rewriting records.
 - Select a list to add tasks there. Today sets the due date to today, and Important adds a star, even when you pick another destination from the menu.
-- Click a list’s dot or right-click its name to [choose a color](docs/images/colors.png). Select 自动 to reset. Colors are stored by list name on this Mac and survive reordering and theme changes.
+- Click a list’s dot or right-click its name to [choose a color](docs/images/en/colors.png). Select **Auto** to reset. Colors are stored by list name on this Mac and survive reordering and theme changes.
 
 ### Appearance and sound
 
-Click **设置** at the bottom of the sidebar or press **⌘,**. Choose Rose Whisper, Fields of Light, Moonlit Ink or Pine Spring. The app starts with Rose Whisper and the Dew chime. Changes take effect immediately and stay on this Mac.
+Click **Settings** at the bottom of the sidebar or press **⌘,**. Choose Rose Whisper, Fields of Light, Moonlit Ink or Pine Spring. The app starts with Rose Whisper and the Dew chime. Changes take effect immediately and stay on this Mac.
 
 Use the play buttons to preview Dew, Wood and Orbit. Select a card to set the sound or choose Silent. Chimes play after a local completion is saved. Reopening a task, undoing a change and syncing are silent.
 
-[Pine Spring](docs/images/pine.png) · [Fields of Light](docs/images/parasol.png) · [Moonlit Ink](docs/images/monochrome.png)
+[Pine Spring](docs/images/en/pine.png) · [Fields of Light](docs/images/en/parasol.png) · [Moonlit Ink](docs/images/en/monochrome.png)
 
 <details>
 <summary>View the settings panel</summary>
 
-<img src="docs/images/settings.png" width="812" alt="Four theme previews above a choice of three completion sounds with play buttons and a silent option">
+<img src="docs/images/en/settings.png" width="812" alt="Four theme previews above a choice of three completion sounds with play buttons and a silent option">
 
 </details>
 
@@ -56,7 +62,7 @@ The task menu, list picker and top-right menu follow the selected theme. Use the
 
 Click the circle to complete, the star to prioritize or the title to edit the list, due date and note. Today includes overdue items. A new list appears when you save its first task.
 
-[Task menu](docs/images/task-menu.png) · [More menu](docs/images/more-menu.png) · [Undo after deletion](docs/images/deleted.png)
+[Task menu](docs/images/en/task-menu.png) · [More menu](docs/images/en/more-menu.png) · [Undo after deletion](docs/images/en/deleted.png)
 
 | Action | Keys |
 | --- | --- |
@@ -68,9 +74,9 @@ Click the circle to complete, the star to prioritize or the title to edit the li
 
 ### Import from Microsoft To Do
 
-Choose **… → 导入 Microsoft To Do** and open a CSV, TSV or unencrypted Excel .xlsx file with column names on its first row. Choose one worksheet at a time. Adjust the suggested column matches by clicking them. Check how many new tasks are complete, how many duplicates were found and whether any rows would be skipped.
+Choose **… → Import from Microsoft To Do** and open a CSV, TSV or unencrypted Excel .xlsx file with column names on its first row. Choose one worksheet at a time. Adjust the suggested column matches by clicking them. Check how many new tasks are complete, how many duplicates were found and whether any rows would be skipped.
 
-<img src="docs/images/import.png" width="812" alt="Preview of a Microsoft To Do spreadsheet with duplicate detection and editable column matching">
+<img src="docs/images/en/import.png" width="812" alt="Preview of a Microsoft To Do spreadsheet with duplicate detection and editable column matching">
 
 - Task, list, status, importance and due date map to native fields. Lists with the same name merge. Missing names use a list ID suffix or the Inbox. Prefer YYYY-MM-DD or Excel dates. Year-last dates use month/day/year.
 - Steps, time details, reminders and attachment metadata are preserved in notes. The app does not schedule notifications, execute formulas or download attachments.
@@ -80,9 +86,9 @@ Choose **… → 导入 Microsoft To Do** and open a CSV, TSV or unencrypted Exc
 
 ### In-app updates
 
-If you have 0.3.1 or earlier, quit the app and drag the new copy from the disk image into a writable Applications folder once. Launch it there. Open **Settings → App Updates** (设置 → 应用更新) or choose **Check for Updates** (检查更新) in the top-right menu.
+If you have 0.3.1 or earlier, quit the app and drag the new copy from the disk image into a writable Applications folder once. Launch it there. Open **Settings → App Updates** or choose **Check for Updates** in the top-right menu.
 
-<img src="docs/images/updates.png" width="812" alt="The update panel in the pine theme with the current version, manual check and local installer options">
+<img src="docs/images/en/updates.png" width="812" alt="The update panel in the pine theme with the current version, manual check and local installer options">
 
 - **Check online** to search the 30 most recent GitHub releases, including published previews. Checks are manual. Private access requires GitHub CLI signed in with repository read access. The app stores no token. For Actions builds without a release, use the local option.
 - **Choose a local DMG** and paste the 64-character SHA-256 from an independent, trusted source. The “Build Apple Silicon preview” step prints the checksum in the build log.
@@ -108,4 +114,4 @@ bash scripts/build.sh
 bash scripts/check.sh
 ```
 
-The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It exercises consecutive entries, editing, list colors, themes, sound selection, 256 tasks, paging, search and a folder round trip. A second process tests scrolling and editing 512 tasks with 15,000-byte notes. The app reads short previews and checks the revision before fetching the full note for an edit. Spreadsheet import, screenshots and the isolated DMG upgrade, rollback and relaunch tests run separately. The update tests use simulated GitHub responses with the actual disk image. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.
+The app is signed ad hoc for preview testing. The build writes a disk image to `dist/`. The check launches the optimized binary with a temporary database. It runs in both languages, covering language switching, consecutive entries, editing, list colors, themes, sound selection, 256 tasks, paging, search and a folder round trip. A second process tests scrolling and editing 512 tasks with 15,000-byte notes. The app reads short previews and checks the revision before fetching the full note for an edit. Spreadsheet import, screenshots and the isolated DMG upgrade, rollback and relaunch tests run separately. The update tests use simulated GitHub responses with the actual disk image. The memory report uses the kernel's lifetime maximum physical footprint in bytes. A successful build does not certify the 10,000,000-byte budget. See the Chinese guide for test limits.

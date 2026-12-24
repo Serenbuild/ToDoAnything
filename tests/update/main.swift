@@ -5,6 +5,14 @@ func rejects(_ expected:String,_ action:()throws->Void) {
     catch {precondition(error.localizedDescription.contains(expected),error.localizedDescription)}
 }
 func runTests()throws {
+    precondition(Language.resolve(saved:nil,preferred:["zh-Hant-TW"]) == .chinese)
+    precondition(Language.resolve(saved:nil,preferred:["fr-FR"]) == .english)
+    precondition(Language.resolve(saved:"zh-Hans",preferred:["en-US"]) == .chinese)
+    precondition(Language.resolve(saved:"en",preferred:["zh-Hans-CN"]) == .english)
+    language = .english
+    let cancelled=UpdateJob();cancelled.cancel()
+    rejects("cancelled"){try cancelled.check()}
+    language = .chinese
     let old=AppVersion("0.4.0")!
     precondition(AppVersion("0.10.0")! > AppVersion("0.9.9")!)
     for invalid in ["1.2","0.4.0-beta","-1.1.1","1.0.0/..","a.b.c"] {precondition(AppVersion(invalid)==nil)}

@@ -53,7 +53,7 @@ struct UpdateAsset {
                     preview:release.prerelease || release.tag_name.hasSuffix("-preview") || file.name.hasSuffix("-preview-arm64.dmg"))
             }
         }
-        if newer && best==nil {throw UpdateIssue("新版缺少可校验的 Apple Silicon 安装包。")}
+        if newer && best==nil {throw UpdateIssue(tr("新版缺少可校验的 Apple Silicon 安装包。","The new release has no verifiable Apple Silicon package."))}
         return best
     }
 }
@@ -70,12 +70,12 @@ final class UpdateJob {
     }
     func check()throws {
         lock.lock();defer {lock.unlock()}
-        if stopped {throw UpdateIssue("已取消更新。")}
+        if stopped {throw UpdateIssue(tr("已取消更新。","Update cancelled."))}
     }
     // All executable paths and API routes are fixed by this app. No shell or access tokens in arguments.
     @discardableResult
     func run(_ path:String,_ args:[String],to output:URL?=nil,limit:Int=0,
-             failure:String="更新操作未完成。",cleanup:Bool=false)throws->Int32 {
+             failure:String=tr("更新操作未完成。","The update did not finish."),cleanup:Bool=false)throws->Int32 {
         let p=Process()
         p.executableURL=URL(fileURLWithPath:path)
         p.arguments=args
@@ -85,7 +85,7 @@ final class UpdateJob {
         p.standardOutput=FileHandle.nullDevice
         var handle:FileHandle?
         if let url=output {
-            guard fm.createFile(atPath:url.path,contents:nil,attributes:[.posixPermissions:0o600]) else {throw UpdateIssue("无法创建临时文件。")}
+            guard fm.createFile(atPath:url.path,contents:nil,attributes:[.posixPermissions:0o600]) else {throw UpdateIssue(tr("无法创建临时文件。","Could not create a temporary file."))}
             handle=try FileHandle(forWritingTo:url)
             p.standardOutput=handle
         }
@@ -124,7 +124,7 @@ final class UpdateJob {
         guard let response=response else {fatalError("Missing GitHub fixture")}
         try response(route,accept,url)
         #else
-        let failure="无法访问发布页。请检查网络或 GitHub CLI 的仓库访问权限。"
+        let failure=tr("无法访问发布页。请检查网络或 GitHub CLI 的仓库访问权限。","Cannot reach releases. Check the network or GitHub CLI access.")
         let cli=["/opt/homebrew/bin/gh","/usr/local/bin/gh"].first(where:{fm.isExecutableFile(atPath:$0)})
         if let gh=cli {
             try run(gh,["api","--hostname","github.com","-H","Accept: "+accept,route],to:url,limit:limit,failure:failure)
@@ -136,7 +136,7 @@ final class UpdateJob {
         #endif
         try check()
         let size=try length(url)
-        guard size>0,size<=limit,asset==nil || size==limit else {throw UpdateIssue("下载不完整，请重试。")}
+        guard size>0,size<=limit,asset==nil || size==limit else {throw UpdateIssue(tr("下载不完整，请重试。","Incomplete download. Try again."))}
     }
     func latest(after current:AppVersion)throws->(Bool,UpdateAsset?) {
         let directory=try scratch(in:fm.temporaryDirectory)
@@ -156,7 +156,7 @@ final class UpdateJob {
     func length(_ url:URL)throws->Int {
         let info=try url.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey])
         guard info.isRegularFile==true,info.isSymbolicLink != true,let n=info.fileSize,n>0,n<=UpdateAsset.maxBytes
-            else {throw UpdateIssue("请选择有效的 ToDoAnything 安装包（不超过 64 MB）。")}
+            else {throw UpdateIssue(tr("请选择有效的 ToDoAnything 安装包（不超过 64 MB）。","Choose a valid ToDoAnything package (64 MB at most)."))}
         return n
     }
     func digest(_ url:URL)throws->String {

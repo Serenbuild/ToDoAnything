@@ -26,8 +26,24 @@ let root = measuring ? FileManager.default.temporaryDirectory.appendingPathCompo
     FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("ToDoAnything")
 let database = root.appendingPathComponent("Tasks.sqlite").path
 
+// The Rust core reports errors in Chinese; translate the known ones for the English interface.
+let coreErrors = [
+    "任务数据无效。请检查日期、标题、清单或备注长度。": "Invalid task. Check the date, title, list and note length.",
+    "请重新打开任务以加载完整备注。": "Reopen the task to load the full note.",
+    "这条任务已更新。请重新打开后再编辑。": "This task has changed. Reopen it before editing.",
+    "任务已更新，请重新打开。": "This task has changed. Reopen it.",
+    "未知视图": "Unknown view", "未知操作": "Unknown operation",
+    "存储操作未完成": "The storage operation did not finish",
+    "不是 ToDoAnything 备份": "Not a ToDoAnything backup",
+    "文件不完整，未合并": "Incomplete file. Nothing was merged",
+    "任务数量校验失败": "Task count check failed",
+    "请使用手动导出的备份": "Use a manually exported backup",
+    "路径无效": "Invalid path",
+]
 func call(_ request: Dict) -> Dict {
-    autoreleasepool { bridgeRequest(request) }
+    var reply = autoreleasepool { bridgeRequest(request) }
+    if language == .english, let error = reply["error"] as? String { reply["error"] = coreErrors[error] ?? error }
+    return reply
 }
 private func bridgeRequest(_ request: Dict) -> Dict {
     do {
@@ -36,10 +52,10 @@ private func bridgeRequest(_ request: Dict) -> Dict {
         let result=data.withUnsafeBytes { (raw:UnsafeRawBufferPointer) in
             todo_request(database,raw.baseAddress!.assumingMemoryBound(to:CChar.self))
         }
-        guard let ptr = result else { return ["error": "存储服务不可用"] }
+        guard let ptr = result else { return ["error": tr("存储服务不可用", "The storage service is unavailable")] }
         defer { todo_free(ptr) }
         let reply = Data(bytesNoCopy: ptr, count: strlen(ptr), deallocator: .none)
-        return try JSONSerialization.jsonObject(with: reply) as? Dict ?? ["error": "读取失败"]
+        return try JSONSerialization.jsonObject(with: reply) as? Dict ?? ["error": tr("读取失败", "Could not read the data")]
     } catch { return ["error": error.localizedDescription] }
 }
 
@@ -50,7 +66,18 @@ final class Mirror {
     private var pending: DispatchWorkItem?
     private(set) var busy = false
     private var again = false
-    var status = "仅此 Mac"
+    private enum State { case local, syncing, paused, waiting, synced }
+    private var state = State.local
+    // Computed, so the label follows a language change.
+    var status: String {
+        switch state {
+        case .local: return tr("仅此 Mac", "This Mac only")
+        case .syncing: return tr("正在同步…", "Syncing…")
+        case .paused: return tr("同步暂停 · 重试", "Sync paused · Retry")
+        case .waiting: return tr("等待云端下载", "Waiting for iCloud")
+        case .synced: return tr("同步文件夹", "Sync folder")
+        }
+    }
     var changed: (() -> Void)?
     var lastError = ""
 
@@ -61,7 +88,7 @@ final class Mirror {
         folder = url
         lastError = ""
         if !measuring { UserDefaults.standard.set(url?.path, forKey: "syncDirectory") }
-        guard let dir = url else { status = "仅此 Mac"; changed?(); return }
+        guard let dir = url else { state = .local; changed?(); return }
         let fd = open(dir.path, O_EVTONLY)
         if fd >= 0 {
             let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write,.rename,.delete], queue: .main)
@@ -83,7 +110,7 @@ final class Mirror {
         guard let dir = folder else { return }
         if busy { again = true; return }
         busy = true
-        status = "正在同步…"
+        state = .syncing
         changed?()
         DispatchQueue.global(qos: .utility).async {
             let result = Mirror.merge(dir)
@@ -91,8 +118,8 @@ final class Mirror {
                 self.busy = false
                 if self.folder == dir {
                     self.lastError = result.str("error")
-                    self.status = !self.lastError.isEmpty ? "同步暂停 · 重试" :
-                        (result.flag("waiting") ? "等待云端下载" : "同步文件夹")
+                    self.state = !self.lastError.isEmpty ? .paused :
+                        (result.flag("waiting") ? .waiting : .synced)
                     self.changed?()
                 }
                 if self.again || self.folder != dir { self.again = false; self.schedule() }

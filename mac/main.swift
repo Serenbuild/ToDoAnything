@@ -15,21 +15,7 @@ final class App: NSObject, NSApplicationDelegate {
         NSWindow.allowsAutomaticWindowTabbing=false
         do {try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])}
         catch {NSAlert(error:error).runModal();NSApp.terminate(nil);return}
-        let menu=NSMenu()
-        let app=NSMenu()
-        let settings=app.addItem(withTitle:"设置…",action:#selector(App.preferences),keyEquivalent:",")
-        settings.target=self
-        app.addItem(withTitle:"检查更新…",action:#selector(App.upgrade),keyEquivalent:"").target=self
-        app.addItem(.separator())
-        app.addItem(withTitle:"隐藏 ToDoAnything",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
-        app.addItem(withTitle:"退出 ToDoAnything",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
-        let appItem=NSMenuItem();menu.addItem(appItem);appItem.submenu=app
-        let edit=NSMenu(title:"编辑")
-        for (name,action,key) in [("撤销","undo:","z"),("剪切","cut:","x"),("复制","copy:","c"),("粘贴","paste:","v"),("全选","selectAll:","a")] {
-            edit.addItem(withTitle:name,action:Selector(action),keyEquivalent:key)
-        }
-        let editItem=NSMenuItem();menu.addItem(editItem);editItem.submenu=edit
-        NSApp.mainMenu=menu
+        buildMenu()
         probe("menu")
         let rect=R(x:0,y:0,width:812,height:588)
         window=NSWindow(contentRect:rect,styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
@@ -65,6 +51,23 @@ final class App: NSObject, NSApplicationDelegate {
             board.mirror.connect(URL(fileURLWithPath:path))
         }
     }
+    func buildMenu() {
+        let menu=NSMenu()
+        let app=NSMenu()
+        let settings=app.addItem(withTitle:tr("设置…","Settings…"),action:#selector(App.preferences),keyEquivalent:",")
+        settings.target=self
+        app.addItem(withTitle:tr("检查更新…","Check for Updates…"),action:#selector(App.upgrade),keyEquivalent:"").target=self
+        app.addItem(.separator())
+        app.addItem(withTitle:tr("隐藏 ToDoAnything","Hide ToDoAnything"),action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
+        app.addItem(withTitle:tr("退出 ToDoAnything","Quit ToDoAnything"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        let appItem=NSMenuItem();menu.addItem(appItem);appItem.submenu=app
+        let edit=NSMenu(title:tr("编辑","Edit"))
+        for (name,action,key) in [(tr("撤销","Undo"),"undo:","z"),(tr("剪切","Cut"),"cut:","x"),(tr("复制","Copy"),"copy:","c"),(tr("粘贴","Paste"),"paste:","v"),(tr("全选","Select All"),"selectAll:","a")] {
+            edit.addItem(withTitle:name,action:Selector(action),keyEquivalent:key)
+        }
+        let editItem=NSMenuItem();menu.addItem(editItem);editItem.submenu=edit
+        NSApp.mainMenu=menu
+    }
     @objc func upgrade(){board.checkUpdates()}
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         if board?.importing?.busy==true {return .terminateCancel}
@@ -93,6 +96,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     func exercise(){
         let b=board!
+        let work=tr("工作","Work"), life=tr("生活","Home"), sport=tr("运动","Sports"), reading=tr("阅读","Reading")
         metric("launch")
         if CommandLine.arguments.contains("--long-notes") {
             // Separate process to expose transient peaks hidden by short, single-line tasks.
@@ -126,23 +130,23 @@ final class App: NSObject, NSApplicationDelegate {
                 editor.doCommand(by:#selector(NSResponder.insertNewline(_:)))
                 precondition(input.currentEditor() != nil && input.stringValue.isEmpty)
             }
-            enter("整理本周会议纪要")
+            enter(tr("整理本周会议纪要","Write up the meeting notes"))
             precondition(b.count==1 && b.inboxCount==1)
-            enter("整理旅行照片")
+            enter(tr("整理旅行照片","Sort travel photos"))
             precondition(b.count==2 && b.inboxCount==2 && b.tasks[0].str("list")==inboxName)
             b.choose("list",inboxName)
             precondition(b.count==2)
-            let destination="工作"
+            let destination=work
             b.choose("today");b.fillList(destination)
-            precondition(b.newTask().str("due")==day() && b.targetName=="工作")
+            precondition(b.newTask().str("due")==day() && b.targetName==work)
             b.choose("star");b.fillList(destination)
-            precondition(b.newTask().flag("star") && b.targetName=="工作")
+            precondition(b.newTask().flag("star") && b.targetName==work)
             b.choose("all")
             precondition(b.targetName==inboxName)
             b.openTask(b.tasks[1])
-            b.fields[1].stringValue="工作"
+            b.fields[1].stringValue=work
             b.fields[2].stringValue=day()
-            b.fields[3].stringValue="确认下周待办"
+            b.fields[3].stringValue=tr("确认下周待办","Check next week's list")
             b.displayIfNeeded()
             b.commit()
             b.toggle("star",b.tasks[0])
@@ -154,19 +158,20 @@ final class App: NSObject, NSApplicationDelegate {
             precondition(b.feedback.plays==1)
             metric("editing")
         }
-        let demo=[("给阳台的薄荷浇水","生活"),("预约周六的羽毛球场","运动"),("读完《看不见的城市》","阅读"),("校对产品发布说明","工作")]
+        let demo=[(tr("给阳台的薄荷浇水","Water the balcony mint"),life),(tr("预约周六的羽毛球场","Book a court for Saturday"),sport),
+                  (tr("读完《看不见的城市》","Finish “Invisible Cities”"),reading),(tr("校对产品发布说明","Proofread the release notes"),work)]
         for (i,t) in demo.enumerated() {
             autoreleasepool {precondition(b.persist(["title":t.0,"list":t.1,"star":i==1,"due":i<2 ? day(i) : ""]))}
         }
-        b.choose("list","工作")
-        precondition(b.newTask().str("list")=="工作" && b.count==2)
+        b.choose("list",work)
+        precondition(b.newTask().str("list")==work && b.count==2)
         b.choose("all")
-        b.setTag(.orange,for:"工作");b.setTag(.green,for:"生活")
-        b.setTag(.red,for:"运动");b.setTag(.purple,for:"阅读")
+        b.setTag(.orange,for:work);b.setTag(.green,for:life)
+        b.setTag(.red,for:sport);b.setTag(.purple,for:reading)
         b.openColors(0)
         let target=b.swatch(.purple)
         b.pickColor(P(x:target.midX,y:target.midY))
-        precondition(b.tag(inboxName) == .purple && b.tag("工作") == .orange)
+        precondition(b.tag(inboxName) == .purple && b.tag(work) == .orange)
         b.openColors(0)
         b.pickColor(P(x:b.paletteRect.maxX-22,y:b.paletteRect.minY+17))
         precondition(b.tag(inboxName) == .blue && b.listColors[inboxName]==nil)
@@ -177,7 +182,9 @@ final class App: NSObject, NSApplicationDelegate {
                 b.displayIfNeeded()
                 let bitmap=b.bitmapImageRepForCachingDisplay(in:b.bounds)!
                 b.cacheDisplay(in:b.bounds,to:bitmap)
-                let dest=URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("dist/\(name).png")
+                let folder=URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent(language == .english ? "dist/en":"dist")
+                try! FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+                let dest=folder.appendingPathComponent("\(name).png")
                 try! bitmap.representation(using:.png,properties:[:])!.write(to:dest)
             }
         }
@@ -269,9 +276,9 @@ final class App: NSObject, NSApplicationDelegate {
             b.applyMicrosoft();waitForImport()
             precondition(page.finished && b.count==8 && b.counts[3]==1)
             precondition(FileManager.default.fileExists(atPath:page.batch.result.str("backup")))
-            let task=b.tasks.first{$0.str("title")=="确认下周会议安排"}!
-            precondition(task.str("list")=="工作" && task.flag("star") && task.str("due")=="2026-12-25")
-            precondition(task.str("note").contains("议程, \"一月\"\n第二行") && task.str("note").contains("计划.pdf"))
+            let task=b.tasks.first{$0.str("title")==tr("确认下周会议安排","Confirm next week's meeting")}!
+            precondition(task.str("list")==work && task.flag("star") && task.str("due")=="2026-12-25")
+            precondition(task.str("note").contains(tr("议程, \"一月\"\n第二行","Agenda, \"January\"\nSecond line")) && task.str("note").contains(tr("计划.pdf","plan.pdf")))
             let repeated=try! excelBatch.run(true)
             precondition(repeated.num("added")==0 && repeated.num("duplicate")==3)
             b.closeImport()
@@ -294,7 +301,7 @@ final class App: NSObject, NSApplicationDelegate {
             for (i,skin) in Skin.allCases.enumerated() {
                 let r=b.themeRect(i)
                 b.settingsClick(P(x:r.midX,y:r.midY))
-                precondition(b.skin==skin && b.tag("工作") == .orange)
+                precondition(b.skin==skin && b.tag(work) == .orange)
                 b.displayIfNeeded()
             }
             for (i,tone) in Chime.allCases.enumerated() {
@@ -312,6 +319,30 @@ final class App: NSObject, NSApplicationDelegate {
             b.toggle("done",b.tasks[0]);b.choose("done");b.toggle("done",b.tasks[0]);b.choose("all")
             precondition(b.feedback.plays==5)
             metric("themes_chimes")
+            // Switching relabels the interface and never rewrites what is stored.
+            b.choose("list",inboxName)
+            let inbox=b.tasks[0].str("id")
+            b.openTask(b.tasks[0])
+            b.showSettings()
+            func pick(_ value:Language) {
+                let r=b.languageRect(Language.allCases.firstIndex(of:value)!)
+                b.settingsClick(P(x:r.midX,y:r.midY))
+                precondition(language==value && NSApp.mainMenu!.items[1].submenu!.title==tr("编辑","Edit"))
+                b.displayIfNeeded()
+            }
+            pick(.english)
+            precondition(b.mirror.status=="This Mac only" && b.names[0]=="All Tasks")
+            b.leaveSettings()
+            precondition(b.fields[1].stringValue=="Inbox")
+            b.commit()
+            b.choose("list",inboxName)
+            precondition(b.tasks.contains{$0.str("id")==inbox && $0.str("list")==inboxName})
+            b.openTask(b.tasks[0]);b.fields[1].stringValue="Inbox";b.commit()
+            precondition(!(call(["cmd":"listNames"])["names"] as! [String]).contains("Inbox"))
+            precondition(call(["cmd":"nope"])["error"] as? String=="Unknown operation")
+            b.showSettings();pick(.chinese);b.leaveSettings()
+            precondition(b.mirror.status=="仅此 Mac")
+            b.choose("all")
             for i in 0..<250 {
                 autoreleasepool {precondition(call(["cmd":"save","task":["title":"记录 \(i)"]])["error"]==nil)}
             }

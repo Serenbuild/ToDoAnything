@@ -3,6 +3,8 @@ import AppKit
 let inboxName = "收件箱"
 
 func listName(_ name:String)->String {name.isEmpty ? inboxName : name}
+// inboxName is the stored key. Only its on-screen label follows the language.
+func displayName(_ stored:String)->String {listName(stored)==inboxName ? tr(inboxName,"Inbox") : stored}
 
 // Colors belong to the list, never to a row index or the active theme.
 enum TagColor:Int, CaseIterable {
@@ -10,7 +12,10 @@ enum TagColor:Int, CaseIterable {
     var color:NSColor {
         rgb([0xf25a58,0xf58b31,0xe5b424,0x38b67b,0x458af2,0xa16de2,0x94949b][rawValue])
     }
-    var title:String {["红色","橙色","黄色","绿色","蓝色","紫色","灰色"][rawValue]}
+    var title:String {
+        language == .chinese ? ["红色","橙色","黄色","绿色","蓝色","紫色","灰色"][rawValue]
+            : ["Red","Orange","Yellow","Green","Blue","Purple","Gray"][rawValue]
+    }
     static func automatic(_ name:String)->TagColor {
         if name==inboxName {return .blue}
         let seed=name.utf8.reduce(0){($0*31+Int($1)) % allCases.count}
@@ -20,6 +25,15 @@ enum TagColor:Int, CaseIterable {
 
 extension Board {
     var targetName:String {scope=="list" ? list : (quickTarget ?? inboxName)}
+    // The editor shows a label; turn it back into the stored key without renaming real lists.
+    func storedList(_ text:String,original:String)->String {
+        if !original.isEmpty && text==displayName(original) {return listName(original)}
+        if text=="Inbox" && language == .english {
+            let names=call(["cmd":"listNames"])["names"] as? [String] ?? []
+            if !names.contains(text) {return inboxName}
+        }
+        return text
+    }
     var sidebarLists:[Dict] {
         [["name":inboxName,"count":inboxCount]] + Array(lists.prefix(folderRows))
     }
@@ -73,8 +87,8 @@ extension Board {
         box(r,c.side,12)
         box(r,c.rule,12,stroke:1)
         let hot=TagColor.allCases.first(where:{swatch($0).contains(hover)})
-        label(hot?.title ?? name,r.minX+13,r.minY+17,12,c.text,.medium,r.width-66)
-        label("自动",r.maxX-12,r.minY+17,11,c.accent,.medium,36,right:true)
+        label(hot?.title ?? displayName(name),r.minX+13,r.minY+17,12,c.text,.medium,r.width-66)
+        label(tr("自动","Auto"),r.maxX-12,r.minY+17,11,c.accent,.medium,36,right:true)
         for tone in TagColor.allCases {
             let rect=swatch(tone), x=rect.midX, y=rect.midY
             box(R(x:x-8,y:y-8,width:16,height:16),tone.color,8)

@@ -8,6 +8,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 mod archive;
+mod microsoft;
+pub use microsoft::import_microsoft;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Serialize, Deserialize, Default, Debug, Clone)]
@@ -19,6 +21,7 @@ struct Task {
     note: String,
     due: String,
     star: bool,
+    pinned: bool,
     done: bool,
     deleted: bool,
     version: i64,
@@ -36,6 +39,7 @@ fn read_task(row: &Row<'_>) -> rusqlite::Result<Task> {
         deleted: row.get(7)?,
         version: row.get(8)?,
         writer: row.get(9)?,
+        pinned: row.get(10)?,
     })
 }
 fn valid_id(s: &str) -> bool {
@@ -61,7 +65,7 @@ fn valid_day(s: &str) -> bool {
         && d >= 1
         && d <= [31, 28 + leap as u32, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m as usize - 1]
 }
-fn save(db: &Connection, t: &Task) -> Result<usize> {
+fn validate(t: &Task) -> Result<()> {
     if !valid_id(&t.id)
         || !valid_id(&t.writer)
         || t.version <= 0
@@ -74,21 +78,37 @@ fn save(db: &Connection, t: &Task) -> Result<usize> {
     {
         return Err("任务数据无效。请检查日期、标题、清单或备注长度。".into());
     }
-    Ok(db.execute("INSERT INTO task VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+    Ok(())
+}
+fn save(db: &Connection, t: &Task) -> Result<usize> {
+    validate(t)?;
+    let changed = db.execute("INSERT INTO task VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
         ON CONFLICT(id) DO UPDATE SET title=excluded.title,folder=excluded.folder,note=excluded.note,
         due=excluded.due,star=excluded.star,done=excluded.done,deleted=excluded.deleted,
         version=excluded.version,writer=excluded.writer
         WHERE (excluded.version,excluded.writer)>(task.version,task.writer)",
-        params![t.id,t.title,t.list,t.note,t.due,t.star,t.done,t.deleted,t.version,t.writer])?)
+        params![t.id,t.title,t.list,t.note,t.due,t.star,t.done,t.deleted,t.version,t.writer])?;
+    // Change pin state only when this revision wins, inside the same transaction.
+    if changed > 0 {
+        if t.pinned && !t.deleted {
+            db.execute("INSERT OR IGNORE INTO task_pin VALUES(?)", [&t.id])?;
+        } else {
+            db.execute("DELETE FROM task_pin WHERE task_id=?", [&t.id])?;
+        }
+    }
+    Ok(changed)
 }
 fn mutate(db: &mut Connection, q: &Value) -> Result<Value> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if q["task"]["preview"] == true {
+        return Err("请重新打开任务以加载完整备注。".into());
+    }
     let mut t: Task = serde_json::from_value(q["task"].clone())?;
     if t.id.is_empty() {
         t.id = tx.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?;
     } else {
         let prev = tx
-            .query_row("SELECT * FROM task WHERE id=?", [&t.id], read_task)
+            .query_row("SELECT * FROM task_view WHERE id=?", [&t.id], read_task)
             .optional()?;
         if prev
             .as_ref()
@@ -133,14 +153,31 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
         .unwrap_or(0)
         .clamp(0, (count - 1).max(0));
     let limit = q["limit"].as_i64().unwrap_or(24).clamp(1, 24);
+    // Sort and skip only keys, never whole notes. Materialize the visible page last.
+    let order = "pinned DESC,done,CASE WHEN done=1 THEN '' ELSE coalesce(nullif(due,''),'9999-99-99') END,
+                 star DESC,version DESC,id";
+    let columns = if q["preview"] == true {
+        "id,title,folder,CASE WHEN length(CAST(note AS BLOB))>512 THEN substr(note,1,128) ELSE note END,
+         due,star,done,deleted,version,writer,pinned,length(CAST(note AS BLOB))>512"
+    } else {
+        "*,0"
+    };
     let mut stmt = db.prepare(&format!(
-        "SELECT * FROM task WHERE {filter}
-        ORDER BY done,CASE WHEN done=1 THEN '' ELSE coalesce(nullif(due,''),'9999-99-99') END,
-        star DESC,version DESC,id LIMIT ?5 OFFSET ?4"
+        "SELECT {columns} FROM task_view WHERE id IN
+         (SELECT id FROM task_view WHERE {filter} ORDER BY {order} LIMIT ?5 OFFSET ?4)
+         ORDER BY {order}"
     ))?;
-    let tasks = stmt
-        .query_map(params![day, folder, needle, offset, limit], read_task)?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut tasks = Vec::with_capacity(limit as usize);
+    let mut page = stmt.query(params![day, folder, needle, offset, limit])?;
+    while let Some(row) = page.next()? {
+        let mut task = serde_json::to_value(read_task(row)?)?;
+        if row.get::<_, bool>(11)? {
+            task["preview"] = Value::Bool(true);
+        }
+        tasks.push(task);
+    }
+    drop(page);
+    drop(stmt);
     let counts = db.query_row(
         "SELECT count(*) FILTER (WHERE done=0),
         count(*) FILTER (WHERE done=0 AND due<>'' AND due<=?1),
@@ -163,13 +200,16 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
             Ok(json!({"name":r.get::<_,String>(0)?,"count":r.get::<_,i64>(1)?}))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(json!({"count":count,"offset":offset,"tasks":tasks,"counts":counts,"lists":lists,"inbox":inbox}))
+    let mut result = json!({"count":count,"offset":offset,"counts":counts,"inbox":inbox});
+    result["tasks"] = Value::Array(tasks);
+    result["lists"] = Value::Array(lists);
+    Ok(result)
 }
-pub fn request(path: &Path, q: Value) -> Result<Value> {
-    let mut db = Connection::open(path)?;
+fn connect(path: &Path) -> Result<Connection> {
+    let db = Connection::open(path)?;
     db.busy_timeout(Duration::from_secs(4))?;
     db.execute_batch("PRAGMA cache_size=-128; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;")?;
-    if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 0 {
+    if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 2 {
         db.execute_batch("BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS task(id TEXT PRIMARY KEY,title TEXT,folder TEXT,note TEXT,due TEXT,
             star INTEGER,done INTEGER,deleted INTEGER,version INTEGER,writer TEXT);
@@ -178,8 +218,15 @@ pub fn request(path: &Path, q: Value) -> Result<Value> {
         CREATE INDEX IF NOT EXISTS pending ON task(done,due,star) WHERE deleted=0;
         CREATE TABLE IF NOT EXISTS state(device TEXT PRIMARY KEY,dirty INTEGER,location TEXT);
         INSERT INTO state SELECT lower(hex(randomblob(16))),1,'' WHERE NOT EXISTS (SELECT 1 FROM state);
-        PRAGMA user_version=1; COMMIT;")?;
+        CREATE TABLE IF NOT EXISTS task_pin(task_id TEXT PRIMARY KEY) WITHOUT ROWID;
+        CREATE VIEW IF NOT EXISTS task_view AS
+            SELECT task.*, EXISTS(SELECT 1 FROM task_pin WHERE task_id=task.id) AS pinned FROM task;
+        PRAGMA user_version=2; COMMIT;")?;
     }
+    Ok(db)
+}
+pub fn request(path: &Path, q: Value) -> Result<Value> {
+    let mut db = connect(path)?;
     let file = Path::new(q["path"].as_str().unwrap_or(""));
     match q["cmd"].as_str() {
         Some("view") => {
@@ -197,6 +244,14 @@ pub fn request(path: &Path, q: Value) -> Result<Value> {
                 .query_map([], |row| row.get::<_, String>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             Ok(json!({"names":names}))
+        }
+        Some("fullTask") => {
+            let task = db.query_row(
+                "SELECT * FROM task_view WHERE id=? AND writer=? AND version=? AND deleted=0",
+                params![q["id"].as_str(), q["writer"].as_str(), q["version"].as_i64()],
+                read_task,
+            ).optional()?.ok_or("任务已更新，请重新打开。")?;
+            Ok(json!({"task":task}))
         }
         Some("save") => mutate(&mut db, &q),
         Some("sync") => archive::sync(&mut db, file),
@@ -220,6 +275,9 @@ pub unsafe extern "C" fn todo_request(path: *const c_char, input: *const c_char)
         let q = serde_json::from_slice(unsafe { CStr::from_ptr(input) }.to_bytes())?;
         request(Path::new(p), q)
     });
+    reply(result)
+}
+fn reply(result: std::thread::Result<Result<Value>>) -> *mut c_char {
     let v = match result {
         Ok(Ok(v)) => v,
         Ok(Err(e)) => json!({"error":e.to_string()}),

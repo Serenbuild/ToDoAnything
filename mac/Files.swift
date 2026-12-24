@@ -1,32 +1,9 @@
 import AppKit
 
 extension Board {
-    func menuAt(_ p:P) {
-        let m=NSMenu()
-        func option(_ name:String,_ action:Selector) {
-            let item=m.addItem(withTitle:name,action:action,keyEquivalent:"")
-            item.target=self
-        }
-        option("设置…",#selector(showSettings))
-        m.addItem(.separator())
-        option("新建任务…",#selector(detail))
-        option("新建清单…",#selector(folderAction))
-        if undoTask != nil {option("撤销上一步",#selector(undoLast))}
-        m.addItem(.separator())
-        if mirror.folder == nil {option("启用 iCloud Drive / 文件夹同步…",#selector(enable))}
-        else {
-            option("立即同步",#selector(syncNow))
-            option("在访达中显示同步文件夹",#selector(reveal))
-            option("停用同步，保留本机数据",#selector(disable))
-        }
-        m.addItem(.separator())
-        option("导出本地备份…",#selector(backup))
-        option("合并备份…",#selector(restore))
-        m.popUp(positioning:nil,at:p,in:self)
-    }
     @objc func detail(){ start("edit",newTask()) }
     @objc func folderAction(){ start("folder") }
-    @objc func undoLast(){if let t=undoTask,persist(t){undoTask=nil}}
+    @objc func undoLast(){if let t=undoTask,persist(t){undoTask=nil;message=""}}
     @objc func reveal(){if let folder=mirror.folder {NSWorkspace.shared.open(folder)}}
     @objc func disable(){mirror.connect(nil)}
     @objc func syncNow(){

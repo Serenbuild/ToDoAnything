@@ -2,8 +2,8 @@ import AppKit
 import CoreText
 
 extension Board {
-    var taskTop:CGFloat {186}
-    var entryRect:R {R(x:side+30,y:126,width:w-side-60,height:45)}
+    var taskTop:CGFloat {mode=="quick" ? 126:186}
+    var entryRect:R {R(x:side+30,y:mode=="quick" ? h-70:126,width:w-side-60,height:45)}
     var targetRect:R {R(x:w-169,y:entryRect.midY-14,width:92,height:28)}
     func navRect(_ i:Int) -> R {R(x:13,y:110+CGFloat(i)*36,width:side-26,height:34)}
     func folderRect(_ i:Int) -> R {R(x:13,y:293+CGFloat(i)*33,width:side-26,height:31)}
@@ -55,7 +55,7 @@ extension Board {
         let x=side+30
         label(settingsOpen ? "偏好":"工作区",x,40,12,c.quiet,.medium)
         label("›",x+48,40,16,c.quiet)
-        label(settingsOpen ? "设置":heading,x+66,40,12,c.text,.medium,w-x-310)
+        label(importing != nil ? "Microsoft To Do" : updateOpen ? "应用更新" : (settingsOpen ? "设置":heading),x+66,40,12,c.text,.medium,w-x-310)
         box(R(x:side,y:61,width:w-side,height:1),c.rule)
         if !settingsOpen {
             let left=w-123-measure(mirror.status,11,.medium)
@@ -69,13 +69,15 @@ extension Board {
     func paint() {
         let c=ink
         box(bounds,c.bg)
-        sidebar(c)
+        if needsToDraw(R(x:0,y:0,width:side,height:h)) {sidebar(c)}
         if !settingsOpen && mode=="edit" {drawEditor(c);return}
+        if !needsToDraw(R(x:side,y:0,width:w-side,height:h)) {return}
         topbar(c)
+        if let page=importing {paintImport(page,c);return}
         if settingsOpen {paintPreferences(c);return}
-        let x=side+30, date=day()
+        let x=side+30, today=localDay(), date=today.stamp
         pageTitle(heading,x,94,c)
-        let weekday = ["日","一","二","三","四","五","六"][Calendar.current.component(.weekday,from:Date())-1]
+        let weekday = ["日","一","二","三","四","五","六"][today.weekday]
         let caption=scope=="today" ? "含逾期 · \(count) 项" : "\(count) 项"
         label("\(date.dropFirst(5).replacingOccurrences(of:"-",with:" / "))  周\(weekday)    ·    \(caption)",w-30,96,12,c.quiet,.medium,172,right:true)
         let bar=entryRect, y=bar.midY
@@ -95,28 +97,32 @@ extension Board {
             glyph("close",w-51,y,c.quiet)
         }
         if count==0 {
-            let mid=(w+side)/2, y=(h+taskTop)/2
+            let mid=(w+side)/2, y=((mode=="quick" ? entryRect.minY:h)+taskTop)/2
             box(R(x:mid-38,y:y-76,width:76,height:76),c.tint,38)
             box(R(x:mid-23,y:y-61,width:46,height:46),c.soft,15)
             glyph(mode=="find" ? "search":"check",mid,y-38,c.accent)
             let empty=["all":"留一点空白给自己","today":"今天的事都完成了","star":"还没有标星的任务","done":"完成的任务会留在这里","list":"清单还是空的"]
             centered(mode=="find" ? "没有匹配的任务" : empty[scope]!,mid,y+22,16,c.text,.semibold)
-            centered(mode=="find" ? "试试其他关键词" : (scope=="star" ? "点一下任务右侧的星标" : "在上方输入任务，按回车创建"),mid,y+49,12,c.quiet,.regular)
+            centered(mode=="find" ? "试试其他关键词" : mode=="folder" ? "输入清单名称，按回车继续" : (scope=="star" ? "点一下任务右侧的星标" : "在底部输入任务，按回车创建"),mid,y+49,12,c.quiet,.regular)
         } else {
             let card=R(x:x,y:taskTop,width:w-x-30,height:CGFloat(min(rows,tasks.count))*56)
             box(card,skin == .pine ? .white:c.side,14)
             let tomorrow=day(1)
             for (i,t) in tasks.prefix(rows).enumerated() {
                 let r=rowRect(i), y=r.midY, done=t.flag("done"), due=t.str("due")
+                if !needsToDraw(r.insetBy(dx:-1,dy:-1)) {continue}
                 if selected==i || r.contains(hover) {box(r.insetBy(dx:3,dy:3),selected==i ? c.tint : c.hover,10)}
                 if i>0 {box(R(x:r.minX+16,y:r.minY,width:r.width-32,height:0.6),c.rule)}
                 glyph(done ? "done":"circle",r.minX+25,y,done ? rgb(0x218766) : c.quiet,solid:done)
                 var meta=[String]()
                 if scope != "list" {meta.append(listName(t.str("list")))}
                 if !t.str("note").isEmpty {meta.append(t.str("note").replacingOccurrences(of:"\n",with:" "))}
-                let width=r.width-(due.isEmpty ? 96:189)
-                label(t.str("title"),r.minX+48,y-(meta.isEmpty ? 0:9),14,done ? c.quiet:c.text,.semibold,width)
-                label(meta.joined(separator:"  ·  "),r.minX+48,y+12,11,c.quiet,.regular,width)
+                let pinned=t.flag("pinned")
+                let lead:CGFloat=pinned ? 69:48
+                if pinned {glyph("pin",r.minX+54,y,c.accent)}
+                let width=r.width-(due.isEmpty ? 96:189)-(lead-48)
+                label(t.str("title"),r.minX+lead,y-(meta.isEmpty ? 0:9),14,done ? c.quiet:c.text,.semibold,width)
+                label(meta.joined(separator:"  ·  "),r.minX+lead,y+12,11,c.quiet,.regular,width)
                 if !due.isEmpty {
                     let short=due==date ? "今天" : due==tomorrow ? "明天" : due.prefix(4)==date.prefix(4) ? String(due.suffix(5)) : due
                     let color=done ? c.quiet : due<date ? c.coral : due==date ? c.accent : c.quiet
@@ -132,7 +138,8 @@ extension Board {
             let span=CGFloat(rows)*56
             box(R(x:w-15,y:taskTop+span*CGFloat(offset)/CGFloat(count),width:3,height:span*CGFloat(rows)/CGFloat(count)),c.quiet.withAlphaComponent(0.45),1.5)
         }
-        if !message.isEmpty {label(message,x,h-14,11,message.hasPrefix("已添加") ? c.accent:c.coral,.medium,w-x-16)}
+        if !message.isEmpty {label(message,x,h-15,11,message.hasPrefix("已添加") ? c.accent:c.coral,.medium,w-x-16)}
+        paintToast(c)
     }
     func measure(_ s:String,_ size:CGFloat,_ weight:NSFont.Weight)->CGFloat {
         let raw=CTLineCreateWithAttributedString(NSAttributedString(string:s,attributes:[.font:boardFont(size,weight)]))

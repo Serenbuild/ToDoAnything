@@ -148,3 +148,86 @@ fn menu_includes_lists_beyond_sidebar_page() {
     assert_eq!(names["names"].as_array().unwrap().len(), 30);
     assert_eq!(names["names"][29], "f29");
 }
+
+#[test]
+fn pin_migrates_sorts_syncs_and_survives_backup() {
+    let d = Temp::new("pin");
+    let mut task = d.save("a", json!({"title":"keep"}));
+    // Recreate the original schema and a v1 backup with no pin field.
+    let db = rusqlite::Connection::open(d.0.join("a")).unwrap();
+    db.execute_batch("DROP VIEW task_view; DROP TABLE task_pin; PRAGMA user_version=1;").unwrap();
+    drop(db);
+    task.as_object_mut().unwrap().remove("pinned");
+    let old = d.0.join("old.todoarchive");
+    fs::write(&old, format!("ToDoAnything/1\n{task}\nEND 1\n")).unwrap();
+    d.call("legacy", json!({"cmd":"import","path":old}));
+    assert_eq!(d.tasks("legacy")[0]["pinned"], false);
+    assert_eq!(d.tasks("a")[0]["pinned"], false);
+    d.save("a", json!({"title":"due","star":true,"due":"2026-12-01"}));
+    task["pinned"] = json!(true);
+    let mut pinned = d.save("a", task);
+    assert_eq!(d.tasks("a")[0], pinned);
+    assert_eq!(pinned["star"], false);
+    d.sync("a");
+    d.sync("b");
+    assert_eq!(d.tasks("b")[0], pinned);
+    d.call("b", json!({"cmd":"import","path":old}));
+    assert_eq!(d.tasks("b")[0], pinned);
+    let backup = d.0.join("pins.todoarchive");
+    d.call("b", json!({"cmd":"export","path":backup}));
+    d.call("c", json!({"cmd":"import","path":backup}));
+    assert_eq!(d.tasks("c")[0], pinned);
+    pinned["pinned"] = json!(false);
+    d.save("b", pinned);
+    d.sync("b");
+    d.sync("a");
+    assert_eq!(d.tasks("a")[0]["title"], "due");
+    assert_eq!(d.tasks("a")[1]["pinned"], false);
+}
+
+#[test]
+fn previews_never_replace_complete_notes() {
+    let d = Temp::new("previews");
+    let a = d.save("a", json!({"title":"t","note":"松".repeat(5000)+"tail"}));
+    let page = d.call("a", json!({"cmd":"view","preview":true,"search":"tail"}));
+    let short = &page["tasks"][0];
+    assert_eq!(short["preview"], true);
+    assert_eq!(short["note"], "松".repeat(128));
+    assert!(request(&d.0.join("a"), json!({"cmd":"save","task":short})).is_err());
+    let load = json!({"cmd":"fullTask","id":a["id"],"writer":a["writer"],"version":a["version"]});
+    assert_eq!(d.call("a", load.clone())["task"], a);
+    d.save("a", a);
+    assert!(request(&d.0.join("a"), load).is_err());
+}
+
+#[test]
+fn microsoft_import_is_atomic_and_preserves_edits_and_deletions() {
+    use todoanything::import_microsoft;
+    let d = Temp::new("ms");
+    let path = d.0.join("a");
+    d.save("a", json!({"title":"keep"}));
+    let row = json!({"id":"1234567890abcdef1234567890abcdef","title":"source","list":"工作"});
+    let rows = format!("{row}\n{row}\n");
+    let preview = import_microsoft(&path, rows.as_bytes(), false).unwrap();
+    assert_eq!(preview["added"], 1);
+    assert_eq!(preview["duplicate"], 1);
+    assert_eq!(d.tasks("a").as_array().unwrap().len(), 1);
+    let bad = format!("{row}\ninvalid");
+    assert!(import_microsoft(&path, bad.as_bytes(), true).is_err());
+    assert_eq!(d.tasks("a").as_array().unwrap().len(), 1);
+    let summary = import_microsoft(&path, rows.as_bytes(), true).unwrap();
+    d.call("before", json!({"cmd":"import","path":summary["backup"]}));
+    assert_eq!(d.tasks("before")[0]["title"], "keep");
+    assert_eq!(d.tasks("before").as_array().unwrap().len(), 1);
+    let mut t = d.tasks("a")[0].clone();
+    t["title"] = json!("local");
+    t = d.save("a", t);
+    assert_eq!(import_microsoft(&path, rows.as_bytes(), true).unwrap()["added"], 0);
+    assert_eq!(d.tasks("a")[0]["title"], "local");
+    t["deleted"] = json!(true);
+    d.save("a", t);
+    d.sync("a");
+    d.sync("b");
+    assert_eq!(import_microsoft(&d.0.join("b"), rows.as_bytes(), true).unwrap()["added"], 0);
+    assert_eq!(d.tasks("b").as_array().unwrap().len(), 1);
+}

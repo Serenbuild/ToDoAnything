@@ -101,6 +101,28 @@ func glyph(_ kind:String, _ x:CGFloat, _ y:CGFloat, _ color:NSColor, solid:Bool 
         if fill {path.fill()} else {path.stroke()}
     }
     switch kind {
+    case "pin":
+        line([p(-5,-6),p(5,-6)],color)
+        line([p(-3,-6),p(-3,0),p(-6,3),p(6,3),p(3,0),p(3,-6)],color)
+        line([p(0,3),p(0,8)],color)
+    case "trash":
+        line([p(-7,-4),p(7,-4)],color)
+        line([p(-2,-7),p(2,-7)],color)
+        line([p(-5,-4),p(-4,7),p(4,7),p(5,-4)],color)
+        for dx:CGFloat in [-1.5,1.5] {line([p(dx,-1),p(dx,4)],color,1.2)}
+    case "edit":
+        line([p(-6,6),p(-5,2),p(4,-7),p(7,-4),p(-2,5),p(-6,6)],color)
+        line([p(2,6),p(7,6)],color)
+    case "folder":
+        line([p(-7,-5),p(-2,-5),p(0,-3),p(7,-3),p(7,6),p(-7,6),p(-7,-5)],color)
+    case "undo":
+        line([p(-2,-7),p(-7,-2),p(-2,3)],color)
+        line([p(-7,-2),p(2,-2),p(6,1),p(6,6)],color)
+    case "import","export":
+        let dy:CGFloat=kind=="import" ? 1 : -1
+        line([p(-7,2),p(-7,7),p(7,7),p(7,2)],color)
+        line([p(0,-7),p(0,2)],color)
+        line([p(-4,-2),p(0,-2+4*dy),p(4,-2)],color)
     case "settings":
         for (i,dy) in [CGFloat(-5),0,5].enumerated() {
             let dx:CGFloat = i==1 ? 3 : -3

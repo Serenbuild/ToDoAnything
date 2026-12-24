@@ -18,4 +18,7 @@ codesign --verify --strict "$app"
 mkdir -p build/image
 ditto "$app" build/image/ToDoAnything.app
 ln -sfn /Applications build/image/Applications
-hdiutil create -ov -volname ToDoAnything -srcfolder build/image -format UDZO "dist/ToDoAnything-0.3.0-preview-$arch.dmg"
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+image="dist/ToDoAnything-$version-preview-$arch.dmg"
+hdiutil create -ov -volname ToDoAnything -srcfolder build/image -format UDZO "$image"
+shasum -a 256 "$image"

@@ -4,7 +4,7 @@
   <a href="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml"><img alt="Mac CI" src="https://github.com/Serenbuild/ToDoAnything/actions/workflows/mac.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Serenbuild/ToDoAnything/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Serenbuild/ToDoAnything?include_prereleases&amp;style=flat&amp;label=release"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat"></a>
-  <img alt="Source version 0.3.0 preview" src="https://img.shields.io/badge/source-0.3.0_preview-d1244f?style=flat">
+  <img alt="v0.5.0 preview" src="https://img.shields.io/badge/version-0.5.0_preview-d1244f?style=flat">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-30383c?style=flat&amp;logo=apple&amp;logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple_Silicon-arm64-456a76?style=flat">
   <img alt="Swift · AppKit" src="https://img.shields.io/badge/Swift-AppKit-e05a35?style=flat&amp;logo=swift&amp;logoColor=white">
@@ -27,7 +27,7 @@
 
 ### 打开就能记
 
-在主界面输入任务，按 **回车** 保存。光标留在输入框，可以接着记下一条。输入框右边显示目标清单，点击可切换。连续录入时会沿用所选清单，点击侧栏可重新指定。
+在主界面底部输入任务，按 **回车** 保存。光标留在输入框，可以接着记下一条。输入框固定在底部。点击右侧清单名，向上展开清单选择器。连续录入时会沿用所选清单，点击侧栏可重新指定。
 
 - 「全部待办」默认存入置顶的「收件箱」。旧版本未归类的任务和原有同名清单会一起显示，不改写原记录。
 - 进入某个清单后，直接输入就存到该清单。在「今天」或「重要」中切换目标清单，仍会自动设置今天到期或加星。
@@ -56,7 +56,40 @@
 - 点标题编辑清单、截止日期、备注。点左侧圆圈完成，点星号标记重要。在「已完成」里再点圆圈就能移回待办。
 - 点击「我的清单」旁的加号，输入名称并回车，再保存第一条任务。除「收件箱」外，清单在最后一条任务被删除或移走后消失。
 - 按 ⌘F 搜索当前视图的标题、备注和清单。⌘1 到 ⌘4 切换四个视图。上下键选择任务，空格切换完成状态。
-- 删除后，清空输入框后按 ⌘Z 可撤销最近一次保存的操作。退出后撤销记录清空。
+- 右键或按住 Control 点任务，可置顶、切换完成状态、标记重要、编辑或删除。置顶优先于截止日期和星标排序。置顶随备份和文件夹同步保留。
+- 删除提示在内容区下方停留 3.5 秒。点击「撤销」恢复。提示消失后，在下一次修改或退出前仍可从右上角菜单撤销，或在快速录入框为空时按 ⌘Z。
+- 右上角菜单、任务菜单和清单选择器跟随皮肤。使用上下键选择，按回车执行或按 Esc 关闭。文件和文件夹选择仍由 macOS 处理。
+
+[任务右键菜单](docs/images/task-menu.png) · [右上角菜单](docs/images/more-menu.png) · [删除与撤销](docs/images/deleted.png)
+
+### 从 Microsoft To Do 迁移
+
+在右上角的 **… → 导入 Microsoft To Do** 选择 CSV、TSV 或未加密的 Excel 工作簿（.xlsx）。每次处理一个工作表。第一行应为列名，可点击预览页中的下拉框调整对应关系。
+
+<img src="docs/images/import.png" width="812" alt="导入预览，显示新增任务、其中已完成的任务、重复和异常记录，以及十三列的对应关系">
+
+| 导出列 | 导入结果 |
+| --- | --- |
+| 清单、任务、状态、重要性 | 任务按清单名归类，已完成的任务进入「已完成」，高重要性加星 |
+| 截止时间 | 使用表格中的日期，保留时间信息到备注。建议使用 YYYY-MM-DD，年在末尾时按月/日/年读取 |
+| 备注、步骤、提醒时间、创建时间、完成时间、附件 | 合并为纯文本备注。不会触发系统提醒、下载附件或执行公式 |
+| 清单 ID、任务 ID | 缺少清单名时用清单 ID 后缀区分，否则按名称合并。无清单信息的任务进入收件箱。任务 ID 用来去重 |
+
+预览不写入任务。确认前检查新增、重复和异常数。「已完成」包含在新增数中。有异常时可返回修改表格，或只导入有效行。任务 ID 相同的记录只保留第一条，已有记录和本地删除标记优先。缺少 ID 时按清单、标题、截止日、创建时间及原备注匹配，同内容任务可能合并。
+
+导入在本机进行，无需登录微软。首次写入前在本机数据库旁创建一份 `Before-ToDo-*.todoarchive` 明文备份，成功页可在访达中定位。备份合并不会移除新增任务。已启用同步时，导入的任务也会同步。单文件最多 16 MiB，单表最多 25,000 条任务、128 列和 400,000 个单元格。旧版 .xls 请先另存为 .xlsx 或 CSV UTF-8。
+
+### 应用内升级
+
+首次从 0.3.1 或更早版本升级时，请退出旧版，打开 DMG，将应用拖入有写入权限的「应用程序」文件夹并替换旧版。从该文件夹启动应用后，打开 **设置 → 应用更新**，也可以直接点右上角的 **检查更新**。
+
+<img src="docs/images/updates.png" width="812" alt="松林清泉皮肤下的更新页，显示当前版本、检查更新和选择本地安装包">
+
+- **在线更新** 仅在手动检查时查询最近 30 条 GitHub Releases，包含已发布的预览版。私有仓库需要在 Mac 上用 GitHub CLI 登录有读取权限的账号。应用不保存令牌。只有 Actions 构建产物时，请用本地升级。
+- **本地升级** 点「选择本地安装包」，选中新版 DMG，粘贴从可信渠道独立取得的 64 位 SHA-256 校验码。项目构建日志的「Build Apple Silicon preview」步骤会输出此值。
+- **安装并重启** 下载后先核对校验码、应用标识、版本和签名。可以返回继续工作，保存草稿、等同步完成后再确认安装。更新仅替换应用，保留任务和偏好。若系统拒绝启动新版，应用会尝试换回旧版。启动成功后，旧版会尝试移到废纸篓。
+
+预览包使用临时签名，无法据此确认发布者身份。只使用可信仓库的发布包或经独立核验的本地镜像。发布新版时，请同时递增版本号和构建号，使用 `vX.Y.Z` 或 `vX.Y.Z-preview` 标签，并附带有 SHA-256 摘要的 `ToDoAnything-X.Y.Z-arm64.dmg` 或 `ToDoAnything-X.Y.Z-preview-arm64.dmg`。
 
 ### 本机、备份和同步
 
@@ -68,6 +101,6 @@
 
 ### 预览范围
 
-- 这是临时签名的 Mac 预览包，未做 Apple 公证。支持本应用的备份格式，尚不包含微软账号连接或 Microsoft To Do 导入。
+- 这是临时签名的 Mac 预览包，未做 Apple 公证。支持本应用的备份和表格导入，尚不连接微软账号。
 - 已用两个独立数据库模拟离线合并。真实 iCloud 网络延迟、冲突副本和两台 Mac 的联调还需验证。
-- 10 MB 是待验收的进程峰值目标，当前预览版超出。运行 `STRICT_MEMORY=1 bash scripts/check.sh` 可在超出 10,000,000 字节时返回失败。报告使用 macOS 的进程生命周期物理内存峰值，覆盖启动、编辑、切换皮肤、试听提示音、256 条模拟任务的滚动搜索和文件夹合并，不包含真实 iCloud 传输和系统文件选择面板。
+- 10 MB 是待验收的进程峰值目标，当前预览版超出。运行 `STRICT_MEMORY=1 bash scripts/check.sh` 可在超出 10,000,000 字节时返回失败。报告使用 macOS 的进程生命周期物理内存峰值，覆盖启动、编辑、切换皮肤、试听提示音、打开更新页、任务菜单、删除与撤销、256 条模拟任务的滚动搜索和文件夹合并。另在独立进程中用 512 条各含 15,000 字节备注的任务测试深度滚动和全文编辑。两组测试分别取峰值，不含截图、真实 iCloud 传输、系统文件选择面板、表格导入、下载和安装过程。

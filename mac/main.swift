@@ -13,7 +13,12 @@ final class App: NSObject, NSApplicationDelegate {
     private func startWindow() {
         probe("app_ready")
         NSWindow.allowsAutomaticWindowTabbing=false
-        do {try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])}
+        do {
+            try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            let info = try root.resourceValues(forKeys:[.isSymbolicLinkKey,.isDirectoryKey])
+            guard info.isDirectory == true, info.isSymbolicLink != true else { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:root.path)
+        }
         catch {NSAlert(error:error).runModal();NSApp.terminate(nil);return}
         buildMenu()
         probe("menu")

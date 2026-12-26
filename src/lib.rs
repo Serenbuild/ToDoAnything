@@ -206,9 +206,24 @@ fn view(db: &Connection, q: &Value) -> Result<Value> {
     Ok(result)
 }
 fn connect(path: &Path) -> Result<Connection> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+    use std::fs::{self, OpenOptions};
+    // Keep the database private from first creation. Do not follow a redirected
+    // database or change the permissions of another file through a hard link.
+    match OpenOptions::new().create_new(true).write(true).mode(0o600).open(path) {
+        Ok(_) => (),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let meta = fs::symlink_metadata(path)?;
+            if !meta.is_file() || meta.nlink() != 1 { return Err("Invalid database path".into()); }
+            if meta.mode() & 0o777 != 0o600 {
+                fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+            }
+        }
+        Err(e) => return Err(e.into()),
+    }
     let db = Connection::open(path)?;
     db.busy_timeout(Duration::from_secs(4))?;
-    db.execute_batch("PRAGMA cache_size=-128; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;")?;
+    db.execute_batch("PRAGMA secure_delete=ON; PRAGMA cache_size=-128; PRAGMA mmap_size=0; PRAGMA temp_store=FILE;")?;
     if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 2 {
         db.execute_batch("BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS task(id TEXT PRIMARY KEY,title TEXT,folder TEXT,note TEXT,due TEXT,

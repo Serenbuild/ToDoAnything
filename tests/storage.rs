@@ -231,3 +231,18 @@ fn microsoft_import_is_atomic_and_preserves_edits_and_deletions() {
     assert_eq!(import_microsoft(&d.0.join("b"), rows.as_bytes(), true).unwrap()["added"], 0);
     assert_eq!(d.tasks("b").as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn sync_rolls_back_a_complete_file_before_a_damaged_one() {
+    let d = Temp::new("rollback-batch");
+    d.save("a", json!({"title":"from a"}));
+    d.sync("a");
+    let bad = d.0.join("ffffffffffffffffffffffffffffffff.todoarchive");
+    fs::write(&bad, "ToDoAnything/1\n").unwrap();
+    assert!(request(&d.0.join("b"), json!({"cmd":"sync","path":d.0})).is_err());
+    assert!(d.tasks("b").as_array().unwrap().is_empty());
+    fs::remove_file(bad).unwrap();
+    d.sync("b");
+    d.sync("b");
+    assert_eq!(d.tasks("b").as_array().unwrap().len(), 1);
+}

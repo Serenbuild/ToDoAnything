@@ -66,10 +66,13 @@ final class Mirror {
     private var pending: DispatchWorkItem?
     private(set) var busy = false
     private var again = false
+    private enum Transition { case connect(URL?) }
+    private var transition: Transition?
     private enum State { case local, syncing, paused, waiting, synced }
     private var state = State.local
     // Computed, so the label follows a language change.
     var status: String {
+        if transition != nil { return tr("正在结束上次同步…", "Finishing previous sync…") }
         switch state {
         case .local: return tr("仅此 Mac", "This Mac only")
         case .syncing: return tr("正在同步…", "Syncing…")
@@ -85,6 +88,13 @@ final class Mirror {
         watcher?.cancel()
         watcher = nil
         pending?.cancel()
+        again = false
+        if busy {
+            // Keep reporting the current directory until its last write finishes.
+            transition = .connect(url)
+            changed?()
+            return
+        }
         folder = url
         lastError = ""
         if !measuring { UserDefaults.standard.set(url?.path, forKey: "syncDirectory") }
@@ -100,14 +110,14 @@ final class Mirror {
         run()
     }
     func schedule() {
-        guard folder != nil else { return }
+        guard transition == nil, folder != nil else { return }
         pending?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.run() }
         pending = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.65, execute: work)
     }
     func run() {
-        guard let dir = folder else { return }
+        guard transition == nil, let dir = folder else { return }
         if busy { again = true; return }
         busy = true
         state = .syncing
@@ -116,6 +126,11 @@ final class Mirror {
             let result = Mirror.merge(dir)
             DispatchQueue.main.async {
                 self.busy = false
+                if case let .connect(next)? = self.transition {
+                    self.transition = nil
+                    self.connect(next)
+                    return
+                }
                 if self.folder == dir {
                     self.lastError = result.str("error")
                     self.state = !self.lastError.isEmpty ? .paused :

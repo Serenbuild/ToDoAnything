@@ -49,13 +49,19 @@ pub(super) fn export(db: &Connection, path: &Path, sync: bool) -> Result<()> {
     result
 }
 pub(super) fn import(db: &mut Connection, path: &Path, manual: bool) -> Result<usize> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let changed = merge_file(&tx, path, manual)?;
+    tx.commit()?;
+    Ok(changed)
+}
+
+fn merge_file(tx: &Connection, path: &Path, manual: bool) -> Result<usize> {
     let mut reader = BufReader::new(File::open(path)?);
     let mut line = String::new();
     reader.by_ref().take(64).read_line(&mut line)?;
     if line.trim_end() != HEADER {
         return Err("不是 ToDoAnything 备份".into());
     }
-    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut n = 0;
     let mut changed = 0;
     loop {
@@ -88,19 +94,20 @@ pub(super) fn import(db: &mut Connection, path: &Path, manual: bool) -> Result<u
                 t.writer = tx.query_row("SELECT device FROM state", [], |r| r.get(0))?;
             }
         }
-        changed += save(&tx, &t)?;
+        changed += save(tx, &t)?;
         n += 1;
     }
     if changed > 0 {
         tx.execute("UPDATE state SET dirty=1", [])?;
     }
-    tx.commit()?;
     Ok(changed)
 }
 pub(super) fn sync(db: &mut Connection, dir: &Path) -> Result<Value> {
-    let device: String = db.query_row("SELECT device FROM state", [], |r| r.get(0))?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let device: String = tx.query_row("SELECT device FROM state", [], |r| r.get(0))?;
     let own = dir.join(format!("{device}.todoarchive"));
     let mut changed = 0;
+    let mut archives = Vec::new();
     for entry in fs::read_dir(dir)? {
         let e = entry?;
         let p = e.path();
@@ -108,10 +115,13 @@ pub(super) fn sync(db: &mut Connection, dir: &Path) -> Result<Value> {
             && e.file_type()?.is_file()
             && p.file_stem().and_then(|s| s.to_str()).is_some_and(valid_id)
         {
-            changed += import(db, &p, false)?;
+            archives.push(p);
         }
     }
-    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    archives.sort();
+    for path in archives {
+        changed += merge_file(&tx, &path, false)?;
+    }
     let location = dir.to_str().ok_or("路径无效")?;
     let dirty: bool = tx.query_row("SELECT dirty OR location<>? FROM state", [location], |r| {
         r.get(0)

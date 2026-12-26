@@ -246,3 +246,21 @@ fn sync_rolls_back_a_complete_file_before_a_damaged_one() {
     d.sync("b");
     assert_eq!(d.tasks("b").as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn private_database_repairs_legacy_mode_and_refuses_links() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let d = Temp::new("private");
+    let path = d.0.join("local");
+    d.save("local", json!({"title":"kept"}));
+    assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(d.tasks("local")[0]["title"], "kept");
+    assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    let link = d.0.join("alias");
+    symlink(&path, &link).unwrap();
+    assert!(request(&link, json!({"cmd":"view"})).is_err());
+    fs::remove_file(&link).unwrap();
+    fs::hard_link(&path, &link).unwrap();
+    assert!(request(&link, json!({"cmd":"view"})).is_err());
+}
